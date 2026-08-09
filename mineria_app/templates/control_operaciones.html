@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-speedometer me-2 text-primary"></i>Control de Operaciones y Rendimiento</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalProduccion">
+        <i class="bi bi-plus-circle me-1"></i> Registrar Parte Diario
+    </button>
+</div>
+
+<!-- TABLA DE CONTROL CRUZADO -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Consolidado: Jornada, Producción y Costo de Alimentación</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha / Turno</th>
+                        <th>Zona / Frente</th>
+                        <th>Obreros Presentes</th>
+                        <th>Horas Trabajadas</th>
+                        <th>Mineral Extraído</th>
+                        <th>Rendimiento (TM/Hora)</th>
+                        <th>Costo Alimentación</th>
+                        <th>Estado de Eficiencia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if reporte %}
+                        {% for fila in reporte %}
+                        <tr>
+                            <td>
+                                <strong>{{ fila.fecha }}</strong><br>
+                                <small class="badge bg-secondary">{{ fila.turno | upper }}</small>
+                            </td>
+                            <td>{{ fila.zona }}</td>
+                            <td><i class="bi bi-people me-1"></i>{{ fila.obreros_presentes }} obreros</td>
+                            <td>{{ fila.total_horas_persona }} hrs hombres</td>
+                            <td><span class="fw-bold text-primary fs-6">{{ fila.toneladas_extraidas }} TM</span></td>
+                            <td><strong>{{ fila.tm_por_hora }} TM/h</strong></td>
+                            <td>S/ {{ "%.2f"|format(fila.costo_alimentacion) }}</td>
+                            <td>
+                                {% if fila.tm_por_hora >= 0.5 %}
+                                    <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Eficiente</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Bajo Rendimiento</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                No hay datos consolidados registrados. Agrega una zona en la BD y registra el primer parte diario.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PARA REGISTRAR PRODUCCIÓN DIARIA -->
+<div class="modal fade" id="modalProduccion" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Registrar Parte Diario de Campo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Fecha</label>
+                        <input type="date" name="fecha" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Zona / Frente de Mina</label>
+                        <select name="id_zona" class="form-select" required>
+                            {% for z in zonas %}
+                                <option value="{{ z.id_zona }}">{{ z.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Turno</label>
+                        <select name="turno" class="form-select" required>
+                            <option value="dia">Día</option>
+                            <option value="noche">Noche</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Toneladas Extraídas (TM)</label>
+                        <input type="number" step="0.01" name="toneladas" class="form-control" placeholder="Ej: 45.5" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Registro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

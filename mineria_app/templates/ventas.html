@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-truck me-2 text-success"></i>Ventas y Despacho de Mineral</h2>
+    <button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalVenta">
+        <i class="bi bi-plus-circle me-1"></i> Registrar Venta / Guía
+    </button>
+</div>
+
+<!-- TABLA DE VENTAS -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>N° Guía</th>
+                        <th>Cliente / Destinatario</th>
+                        <th>Mineral Despachado</th>
+                        <th>Toneladas (TM)</th>
+                        <th>Precio/TM (S/)</th>
+                        <th>Total Venta (S/)</th>
+                        <th>Transporte / Chofer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if ventas %}
+                        {% for v in ventas %}
+                        <tr>
+                            <td><strong>{{ v.fecha }}</strong></td>
+                            <td><code>{{ v.guia_remision }}</code></td>
+                            <td><strong>{{ v.cliente }}</strong></td>
+                            <td><span class="badge bg-warning text-dark fs-6">{{ v.mineral }}</span></td>
+                            <td>{{ v.toneladas }} TM</td>
+                            <td>S/ {{ "%.2f"|format(v.precio_tm or 0) }}</td>
+                            <td><strong class="text-success fs-6">S/ {{ "%.2f"|format(v.total or 0) }}</strong></td>
+                            <td>
+                                <small class="d-block"><strong>Placa:</strong> {{ v.placa or 'N/A' }}</small>
+                                <small class="text-muted"><strong>Chofer:</strong> {{ v.chofer or 'N/A' }}</small>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">No hay registros de ventas o despachos. Haz clic en "Registrar Venta / Guía".</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRO DE VENTA Y DESPACHO -->
+<div class="modal fade" id="modalVenta" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-text me-2"></i>Nueva Guía de Remisión y Venta</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Fecha de Despacho</label>
+                            <input type="date" name="fecha" class="form-control" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">N° Guía de Remisión</label>
+                            <input type="text" name="guia_remision" class="form-control" placeholder="Ej: T001-000452" required>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Cliente / Destinatario</label>
+                            <input type="text" name="cliente" class="form-control" placeholder="Ej: Minera Las Bambas S.A." required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Tipo de Mineral</label>
+                            <select name="mineral" class="form-select" required>
+                                <option value="" disabled selected>Selecciona el mineral...</option>
+                                <option value="Mineral de Oro">Mineral de Oro (Au)</option>
+                                <option value="Mineral de Plata">Mineral de Plata (Ag)</option>
+                                <option value="Mineral de Cobre">Mineral de Cobre (Cu)</option>
+                                <option value="Mineral de Plomo / Zinc">Mineral de Plomo / Zinc (Pb/Zn)</option>
+                                <option value="Concentrado Polimetálico">Concentrado Polimetálico</option>
+                                <option value="Concentrado de Cobre">Concentrado de Cobre</option>
+                                <option value="Concentrado de Oro / Plata">Concentrado de Oro / Plata</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Toneladas Despachadas (TM)</label>
+                            <input type="number" step="0.01" name="toneladas" id="ventaToneladas" class="form-control" placeholder="Ej: 30.00" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Precio por TM (S/)</label>
+                            <input type="number" step="0.01" name="precio_tm" id="ventaPrecioTm" class="form-control" placeholder="Ej: 1650.00" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label fw-bold">Total Estimado (S/)</label>
+                            <input type="text" id="ventaTotalEstimado" class="form-control" placeholder="Se calcula automáticamente" readonly>
+                        </div>
+                    </div>
+
+                    <hr>
+                    <h6 class="fw-bold text-success mb-3"><i class="bi bi-truck me-1"></i>Datos del Transporte</h6>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Placa del Vehículo</label>
+                            <input type="text" name="placa" class="form-control" placeholder="Ej: F3X-892" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nombre del Chofer</label>
+                            <input type="text" name="chofer" class="form-control" placeholder="Ej: Carlos Mendoza" required>
+                        </div>
+                    </div>
+                    <script>
+                    (function() {
+                        var ton = document.getElementById('ventaToneladas');
+                        var precio = document.getElementById('ventaPrecioTm');
+                        var total = document.getElementById('ventaTotalEstimado');
+                        function recalc() {
+                            var t = parseFloat(ton.value) || 0;
+                            var p = parseFloat(precio.value) || 0;
+                            total.value = (t * p).toFixed(2);
+                        }
+                        ton.addEventListener('input', recalc);
+                        precio.addEventListener('input', recalc);
+                    })();
+                    </script>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success fw-bold">Emitir Guía y Despachar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-clock-history me-2 text-warning"></i>Mi Asistencia</h2>
+    <span class="badge bg-secondary">Empleado ID: {{ session.get('id_empleado') }}</span>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Turno</th>
+                    <th>Hora Entrada</th>
+                    <th>Hora Salida</th>
+                    <th>Horas Trabajadas</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if asistencia %}
+                    {% for fila in asistencia %}
+                    <tr>
+                        <td>{{ fila.fecha }}</td>
+                        <td><span class="badge bg-info text-dark">{{ fila.turno | upper }}</span></td>
+                        <td>{{ fila.hora_entrada or '--:--' }}</td>
+                        <td>{{ fila.hora_salida or '--:--' }}</td>
+                        <td><strong>{{ fila.horas_trabajadas or '0.00' }} hrs</strong></td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">
+                            No tienes registros de asistencia cargados en el sistema.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

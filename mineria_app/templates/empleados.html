@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-people me-2 text-warning"></i>Gestión de Personal y Empleados</h2>
+    <button class="btn btn-warning fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalEmpleado">
+        <i class="bi bi-person-plus-fill me-1"></i> Registrar Empleado
+    </button>
+</div>
+
+<!-- TABLA DE EMPLEADOS -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Directorio de Trabajadores Activos</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>DNI</th>
+                        <th>Nombres y Apellidos</th>
+                        <th>Cargo</th>
+                        <th>Sueldo Base</th>
+                        <th>Sistema de Pensiones</th>
+                        <th>Estado</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if empleados %}
+                        {% for e in empleados %}
+                        <tr>
+                            <td><strong>{{ e.dni }}</strong></td>
+                            <td>{{ e.nombres }} {{ e.apellidos }}</td>
+                            <td><span class="badge bg-secondary">{{ e.cargo }}</span></td>
+                            <td><strong class="text-success">S/ {{ "%.2f"|format(e.salario_base or 0) }}</strong></td>
+                            <td>
+                                {% if e.sistema_pension == 'afp' %}
+                                    <span class="badge bg-info text-dark">AFP {{ e.afp_nombre | upper }}</span>
+                                {% elif e.sistema_pension == 'onp' %}
+                                    <span class="badge bg-primary">ONP</span>
+                                {% else %}
+                                    <span class="badge bg-light text-dark border">Ninguno</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if e.estado == 'activo' %}
+                                    <span class="badge bg-success">Activo</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalEdit{{ e.id_empleado }}">
+                                    <i class="bi bi-pencil-square"></i> Editar
+                                </button>
+
+                                <!-- MODAL EDITAR EMPLEADO -->
+                                <div class="modal fade" id="modalEdit{{ e.id_empleado }}" tabindex="-1">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content text-start">
+                                            <div class="modal-header bg-warning text-dark">
+                                                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Editar Empleado</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <form action="{{ url_for('editar_empleado') }}" method="POST">
+                                                <input type="hidden" name="id_empleado" value="{{ e.id_empleado }}">
+                                                <div class="modal-body">
+                                                    <div class="row">
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">DNI</label>
+                                                            <input type="text" name="dni" class="form-control" value="{{ e.dni }}" required>
+                                                        </div>
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Cargo</label>
+                                                            <input type="text" name="cargo" class="form-control" value="{{ e.cargo }}" required>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row">
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Nombres</label>
+                                                            <input type="text" name="nombres" class="form-control" value="{{ e.nombres }}" required>
+                                                        </div>
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Apellidos</label>
+                                                            <input type="text" name="apellidos" class="form-control" value="{{ e.apellidos }}" required>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row">
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Sueldo Base (S/)</label>
+                                                            <input type="number" step="0.01" name="salario_base" class="form-control" value="{{ e.salario_base }}" required>
+                                                        </div>
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Estado</label>
+                                                            <select name="estado" class="form-select">
+                                                                <option value="activo" {{ 'selected' if e.estado == 'activo' }}>Activo</option>
+                                                                <option value="inactivo" {{ 'selected' if e.estado == 'inactivo' }}>Inactivo</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div class="row">
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Sistema de Pensiones</label>
+                                                            <select name="sistema_pension" class="form-select">
+                                                                <option value="ninguno" {{ 'selected' if e.sistema_pension == 'ninguno' or not e.sistema_pension }}>Ninguno</option>
+                                                                <option value="afp" {{ 'selected' if e.sistema_pension == 'afp' }}>AFP</option>
+                                                                <option value="onp" {{ 'selected' if e.sistema_pension == 'onp' }}>ONP</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="col-md-6 mb-3">
+                                                            <label class="form-label fw-bold">Nombre AFP (Si aplica)</label>
+                                                            <input type="text" name="afp_nombre" class="form-control" value="{{ e.afp_nombre or '' }}" placeholder="Ej: Habitat, Prima, Integra">
+                                                        </div>
+                                                        <div class="col-md-12 mb-3">
+                                                            <label class="form-label fw-bold">Rol en el Sistema</label>
+                                                            <select name="id_rol" class="form-select" required>
+                                                                {% for rol in roles %}
+                                                                    <option value="{{ rol.id_rol }}" {% if rol.id_rol == e.id_rol %}selected{% endif %}>{{ rol.nombre_rol | replace('_', ' ') | title }}</option>
+                                                                {% endfor %}
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                    <button type="submit" class="btn btn-warning fw-bold">Guardar Cambios</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No hay empleados registrados en la base de datos.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRAR EMPLEADO -->
+<div class="modal fade" id="modalEmpleado" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Empleado</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ url_for('modulo_empleados') }}" method="POST">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">DNI</label>
+                            <input type="text" name="dni" class="form-control" placeholder="Ej: 71234567" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Cargo</label>
+                            <input type="text" name="cargo" class="form-control" placeholder="Ej: Minero / Operador" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nombres</label>
+                            <input type="text" name="nombres" class="form-control" placeholder="Ej: Juan" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Apellidos</label>
+                            <input type="text" name="apellidos" class="form-control" placeholder="Ej: Pérez" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Sueldo Base (S/)</label>
+                            <input type="number" step="0.01" name="salario_base" class="form-control" placeholder="Ej: 2500.00" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Sistema de Pensiones</label>
+                            <select name="sistema_pension" class="form-select">
+                                <option value="ninguno">Ninguno</option>
+                                <option value="afp">AFP</option>
+                                <option value="onp">ONP</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre AFP (Si aplica)</label>
+                        <input type="text" name="afp_nombre" class="form-control" placeholder="Ej: Habitat, Prima, Integra, Profuturo">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Rol en el Sistema</label>
+                        <select name="id_rol" class="form-select" required>
+                            <option value="" disabled selected>Selecciona un rol...</option>
+                            {% for rol in roles %}
+                                <option value="{{ rol.id_rol }}">{{ rol.nombre_rol | replace('_', ' ') | title }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Define qué módulos podrá ver y editar este empleado.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Registrar Empleado</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

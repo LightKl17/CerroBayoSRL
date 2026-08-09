@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 class="fw-bold mb-4"><i class="bi bi-shield-check me-2 text-info"></i>Bitácora de Auditoría y Logs</h2>
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>#</th><th>Usuario</th><th>Acción Registrada</th><th>Fecha / Hora</th></tr></thead><tbody>
+{% for l in logs %}<tr><td>{{ l.id_log }}</td><td><strong>{{ l.username or 'Sistema' }}</strong></td><td>{{ l.accion }}</td><td>{{ l.fecha_hora }}</td></tr>
+{% else %}<tr><td colspan="4" class="text-center py-4 text-muted">No hay eventos registrados en la auditoría.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

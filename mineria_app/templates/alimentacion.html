@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-cup-hot me-2 text-warning"></i>Gestión de Comedor y Alimentación</h2>
+    <button class="btn btn-warning fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalAlimentacion">
+        <i class="bi bi-plus-circle me-1"></i> Registrar Servido / Raciones
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Consolidado de Raciones e Insumos de Cocina</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Comida</th>
+                        <th>Personas Atendidas</th>
+                        <th>Costo Incurrido</th>
+                        <th>Costo Promedio / Persona</th>
+                        <th>Responsable</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if registros %}
+                        {% for r in registros %}
+                        <tr>
+                            <td><strong>{{ r.fecha }}</strong></td>
+                            <td><span class="badge bg-info text-dark text-uppercase">{{ r.tipo_comida }}</span></td>
+                            <td><i class="bi bi-people me-1"></i>{{ r.cantidad_personas }} raciones</td>
+                            <td><strong class="text-success">S/ {{ "%.2f"|format(r.costo or 0) }}</strong></td>
+                            <td>
+                                {% if r.cantidad_personas and r.cantidad_personas > 0 %}
+                                    S/ {{ "%.2f"|format(r.costo / r.cantidad_personas) }}
+                                {% else %}
+                                    S/ 0.00
+                                {% endif %}
+                            </td>
+                            <td>{{ r.responsable or 'No asignado' }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No hay registros de alimentación en el sistema.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL ALIMENTACIÓN -->
+<div class="modal fade" id="modalAlimentacion" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Registrar Servicio de Comedor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Fecha</label>
+                        <input type="date" name="fecha" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Comida</label>
+                        <select name="tipo_comida" class="form-select" required>
+                            <option value="desayuno">Desayuno</option>
+                            <option value="almuerzo">Almuerzo</option>
+                            <option value="cena">Cena</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Cantidad de Raciones</label>
+                            <input type="number" name="cantidad_personas" class="form-control" placeholder="Ej: 15" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Costo Total (S/)</label>
+                            <input type="number" step="0.01" name="costo" class="form-control" placeholder="Ej: 180.00" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Responsable / Cocinero</label>
+                        <select name="id_responsable" class="form-select">
+                            <option value="">-- Seleccionar --</option>
+                            {% for p in personal %}
+                                <option value="{{ p.id_empleado }}">{{ p.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning fw-bold text-dark">Guardar Comedor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

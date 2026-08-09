@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-cpu me-2 text-primary"></i>Procesamiento en Planta y Maquila</h2>
+    <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalProcesamiento">
+        <i class="bi bi-plus-circle me-1"></i> Registrar Lote en Planta
+    </button>
+</div>
+
+<!-- TABLA DE PROCESAMIENTO -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Planta Concentradora</th>
+                        <th>Origen / Lote</th>
+                        <th>TM Procesadas</th>
+                        <th>Concentrado Obtenido</th>
+                        <th>Costo Maquila (S/)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if procesamientos %}
+                        {% for p in procesamientos %}
+                        <tr>
+                            <td><strong>{{ p.fecha }}</strong></td>
+                            <td><span class="badge bg-primary fs-6">{{ p.planta_concentradora }}</span></td>
+                            <td>{{ p.lote_origen or 'Sin especificar' }}</td>
+                            <td><strong>{{ p.tm_procesadas }} TM</strong></td>
+                            <td><strong class="text-success">{{ p.concentrado_kg }} Kg</strong></td>
+                            <td><strong class="text-danger">S/ {{ "%.2f"|format(p.costo_maquila or 0) }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No hay registros de mineral en planta aún. Haz clic en "Registrar Lote en Planta".</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRO DE PLANTA -->
+<div class="modal fade" id="modalProcesamiento" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-building-gear me-2"></i>Nuevo Registro de Procesamiento</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre de la Planta Concentradora</label>
+                        <input type="text" name="planta_concentradora" class="form-control" list="plantas_sugeridas" placeholder="Escribe o selecciona la planta (Ej: Planta San Jerónimo, Planta Mesapata, etc.)" required>
+                        <datalist id="plantas_sugeridas">
+                            <option value="Planta Concentradora San Jerónimo">
+                            <option value="Planta Concentradora Mesapata">
+                            <option value="Planta Beneficio Chala">
+                            <option value="Planta Maquila Nazca">
+                        </datalist>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Lote u Origen de Producción</label>
+                            <input type="text" name="lote_origen" class="form-control" placeholder="Ej: Frente A - Nivel 1">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Fecha de Procesamiento</label>
+                            <input type="date" name="fecha" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">TM Procesadas</label>
+                            <input type="number" step="0.01" name="tm_procesadas" class="form-control" placeholder="Ej: 45.50" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Concentrado Obtenido (Kg)</label>
+                            <input type="number" step="0.01" name="concentrado_kg" class="form-control" placeholder="Ej: 850.00" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Costo de Procesamiento / Maquila (S/)</label>
+                        <input type="number" step="0.01" name="costo_maquila" class="form-control" placeholder="Ej: 2500.00" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Guardar Procesamiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

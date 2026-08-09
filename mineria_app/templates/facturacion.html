@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between mb-4"><h2 class="fw-bold"><i class="bi bi-receipt me-2 text-success"></i>Facturación y Ventas</h2><button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#m"><i class="bi bi-plus-circle me-1"></i>Emitir Factura</button></div>
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>N° Factura</th><th>Cliente / RUC</th><th>Fecha</th><th>Total (S/)</th></tr></thead><tbody>
+{% for f in facturas %}<tr><td><strong>{{ f.numero_factura }}</strong></td><td>{{ f.cliente }}<small class="d-block text-muted">RUC: {{ f.ruc }}</small></td><td>{{ f.fecha }}</td><td><strong class="text-success">S/ {{ "%.2f"|format(f.monto_total) }}</strong></td></tr>
+{% else %}<tr><td colspan="4" class="text-center py-4 text-muted">No hay facturas emitidas.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="modal fade" id="m" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-success text-white"><h5 class="modal-title fw-bold">Nueva Factura</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><form method="POST"><div class="modal-body"><input type="text" name="numero_factura" class="form-control mb-3" placeholder="F001-000001" required><input type="text" name="cliente" class="form-control mb-3" placeholder="Cliente" required><input type="text" name="ruc" class="form-control mb-3" placeholder="RUC" required><input type="date" name="fecha" class="form-control mb-3" required><input type="number" step="0.01" name="monto_total" class="form-control mb-3" placeholder="Monto Total S/" required></div><div class="modal-footer"><button type="submit" class="btn btn-success fw-bold">Emitir Factura</button></div></form></div></div></div>
+{% endblock %}

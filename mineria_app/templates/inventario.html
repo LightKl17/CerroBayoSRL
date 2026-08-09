@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-box-seam me-2 text-secondary"></i>Inventario General y Almacén</h2>
+    <button class="btn btn-secondary fw-bold" data-bs-toggle="modal" data-bs-target="#modalInventario">
+        <i class="bi bi-plus-circle me-1"></i> Agregar Nuevo Item
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Código</th>
+                        <th>Artículo / Insumo</th>
+                        <th>Categoría</th>
+                        <th>Stock Actual</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if items %}
+                        {% for i in items %}
+                        <tr>
+                            <td><span class="badge bg-dark fs-6">{{ i.codigo_item }}</span></td>
+                            <td><strong>{{ i.nombre_item }}</strong></td>
+                            <td><span class="badge bg-info text-dark">{{ i.categoria }}</span></td>
+                            <td><strong class="text-success fs-6">{{ i.stock_actual }} {{ i.unidad_medida }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">No hay items registrados en el almacén. Haz clic en "Agregar Nuevo Item".</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRO DE INVENTARIO -->
+<div class="modal fade" id="modalInventario" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-box-seam me-2"></i>Nuevo Item de Almacén</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Código (Generado Automáticamente)</label>
+                        <input type="text" name="codigo_item" class="form-control bg-light fw-bold" value="{{ proximo_codigo }}" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nombre del Insumo / Artículo</label>
+                        <input type="text" name="nombre_item" class="form-control" placeholder="Ej: Anfo Semigelatina / Aceite 15W40" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Categoría de Insumo</label>
+                        <select name="categoria" class="form-select" required>
+                            <option value="Explosivos y Accesorios">Explosivos y Accesorios</option>
+                            <option value="Combustibles y Lubricantes">Combustibles y Lubricantes</option>
+                            <option value="Reactivos Químicos">Reactivos Químicos</option>
+                            <option value="Repuestos de Maquinaria">Repuestos de Maquinaria</option>
+                            <option value="EPP y Seguridad">EPP y Seguridad</option>
+                            <option value="Herramientas y Ferretería">Herramientas y Ferretería</option>
+                            <option value="Varios y Suministros">Varios y Suministros</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Stock Inicial</label>
+                            <input type="number" step="0.01" name="stock_actual" class="form-control" placeholder="0.00" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Unidad de Medida</label>
+                            <select name="unidad_medida" class="form-select" required>
+                                <option value="Und">Unidades (Und)</option>
+                                <option value="Kg">Kilogramos (Kg)</option>
+                                <option value="Gal">Galones (Gal)</option>
+                                <option value="Cajas">Cajas</option>
+                                <option value="Sacos">Sacos</option>
+                                <option value="Litros">Litros</option>
+                                <option value="Metros">Metros</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-secondary fw-bold">Guardar Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

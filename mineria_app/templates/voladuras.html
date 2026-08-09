@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-fire me-2 text-danger"></i>Reporte de Voladuras y Operación de Campo</h2>
+    <button class="btn btn-danger fw-bold" data-bs-toggle="modal" data-bs-target="#modalVoladura">
+        <i class="bi bi-plus-circle me-1"></i> Registrar Voladura / Disparo
+    </button>
+</div>
+
+<!-- TABLA DE VOLADURAS -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="card-title fw-bold mb-0">Historial de Disparos y Tonelaje Roto</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Labor / Zona de Minado</th>
+                        <th>Perforados</th>
+                        <th>Disparados</th>
+                        <th>Eficiencia (%)</th>
+                        <th>Tonelaje Roto (TM)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if voladuras %}
+                        {% for v in voladuras %}
+                        <tr>
+                            <td><strong>{{ v.fecha }}</strong></td>
+                            <td><span class="badge bg-secondary fs-6">{{ v.labor_zona }}</span></td>
+                            <td>{{ v.taladros_perforados }} taladros</td>
+                            <td>{{ v.taladros_disparados }} taladros</td>
+                            <td>
+                                {% set ef = (v.taladros_disparados / v.taladros_perforados * 100) if v.taladros_perforados > 0 else 0 %}
+                                <span class="badge {{ 'bg-success' if ef >= 90 else 'bg-warning text-dark' }}">
+                                    {{ "%.1f"|format(ef) }}%
+                                </span>
+                            </td>
+                            <td><strong class="text-danger fs-6">{{ "%.2f"|format(v.tonelaje_estimado) }} TM</strong></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No hay reportes de voladura registrados. Haz clic en "Registrar Voladura / Disparo".</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL REGISTRO DE VOLADURA -->
+<div class="modal fade" id="modalVoladura" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-fire me-2"></i>Reportar Disparo / Voladura</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Fecha del Disparo</label>
+                        <input type="date" name="fecha" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Labor / Zona / Frente</label>
+                        <input type="text" name="labor_zona" class="form-control" placeholder="Ej: NV 2400 - Galería Sur" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Taladros Perforados</label>
+                            <input type="number" name="taladros_perforados" class="form-control" placeholder="Ej: 45" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Taladros Disparados</label>
+                            <input type="number" name="taladros_disparados" class="form-control" placeholder="Ej: 43" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Tonelaje Estimado Roto (TM)</label>
+                        <input type="number" step="0.01" name="tonelaje_estimado" class="form-control" placeholder="Ej: 350.50" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger fw-bold">Guardar Reporte</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

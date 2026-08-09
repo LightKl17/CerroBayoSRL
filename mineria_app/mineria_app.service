@@ -1,0 +1,14 @@
+[Unit]
+Description=Gunicorn - COMPAÑÍA MINERA CERRO BAYO S.R.L.
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/mineria_app
+Environment="DATABASE_URL=postgresql://neondb_owner:TU_PASSWORD@tu-host.neon.tech/neondb?sslmode=require"
+Environment="SECRET_KEY=cambia-esto-por-algo-largo-y-aleatorio"
+ExecStart=/home/ubuntu/mineria_app/venv/bin/gunicorn --workers 3 --bind unix:mineria_app.sock -m 007 app:app
+
+[Install]
+WantedBy=multi-user.target

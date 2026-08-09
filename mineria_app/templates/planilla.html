@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold"><i class="bi bi-journal-check me-2 text-primary"></i>Planilla de Sueldos y Nómina</h2>
+    <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalPlanilla">
+        <i class="bi bi-calculator me-1"></i> Procesar Periodo
+    </button>
+</div>
+
+<!-- LISTA DE PERIODOS PROCESADOS -->
+{% if planillas %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold text-muted mb-2"><i class="bi bi-calendar3 me-1"></i> Seleccionar Periodo Procesado:</h6>
+            <div class="d-flex flex-wrap gap-2">
+                {% for p in planillas %}
+                    <a href="{{ url_for('modulo_planilla', id_planilla=p.id_planilla) }}" 
+                       class="btn btn-sm {{ 'btn-primary fw-bold' if id_sel|string == p.id_planilla|string else 'btn-outline-secondary' }}">
+                        <i class="bi bi-folder-check me-1"></i> Periodo {{ p.periodo }} 
+                        <span class="badge bg-light text-dark ms-1">S/ {{ "%.2f"|format(p.total_pagar) }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- TABLA DE BOLETAS DETALLADAS -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="card-title fw-bold mb-0">Detalle de Boletas y Retenciones de Ley</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>DNI</th>
+                        <th>Empleado</th>
+                        <th>Pensiones</th>
+                        <th>Sueldo Base</th>
+                        <th>Bono Campo</th>
+                        <th>Descuento Ley (AFP/ONP)</th>
+                        <th>EsSalud (Empleador)</th>
+                        <th>Sueldo Neto a Pagar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if detalles %}
+                        {% for d in detalles %}
+                        <tr>
+                            <td><small class="text-muted fw-bold">{{ d.dni }}</small></td>
+                            <td><strong>{{ d.empleado }}</strong></td>
+                            <td>
+                                <span class="badge bg-info text-dark">
+                                    {{ d.sistema_pension }} {{ '(' ~ d.afp_nombre ~ ')' if d.afp_nombre else '' }}
+                                </span>
+                            </td>
+                            <td>S/ {{ "%.2f"|format(d.sueldo_base) }}</td>
+                            <td class="text-success">+ S/ {{ "%.2f"|format(d.bono_produccion or 0) }}</td>
+                            <td class="text-danger">- S/ {{ "%.2f"|format(d.aporte_pensionario or 0) }}</td>
+                            <td class="text-muted"><small>S/ {{ "%.2f"|format(d.essalud_empleador or 0) }}</small></td>
+                            <td><strong class="text-success fs-6">S/ {{ "%.2f"|format(d.sueldo_neto) }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">No hay detalles disponibles para este periodo o aún no se ha procesado ninguna planilla.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PROCESAR PLANILLA -->
+<div class="modal fade" id="modalPlanilla" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-gear-wide-connected me-2"></i>Calcular Planilla Mensual</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Periodo (Año-Mes)</label>
+                        <input type="month" name="periodo" class="form-control" value="2026-08" required>
+                    </div>
+                    <p class="text-muted small">
+                        <i class="bi bi-info-circle me-1"></i> El sistema llamará al procedimiento almacenado <code>sp_generar_detalle_planilla</code> de Neon Cloud para calcular automáticamente las horas marcadas, bonificaciones y deducciones de ley.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Ejecutar Procedimiento SQL</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
