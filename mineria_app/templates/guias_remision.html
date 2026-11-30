@@ -1,9 +1,72 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-4"><h2 class="fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Guías de Remisión Remitente</h2><button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#m"><i class="bi bi-plus-circle me-1"></i>Emitir Guía</button></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>N° Guía</th><th>Fecha Traslado</th><th>Destinatario / RUC</th><th>Ruta (Partida -> Llegada)</th><th>Peso (kg)</th></tr></thead><tbody>
-{% for g in guias %}<tr><td><strong>{{ g.numero_guia }}</strong></td><td>{{ g.fecha_traslado }}</td><td>{{ g.destinatario }}<small class="d-block text-muted">RUC: {{ g.ruc_destinatario }}</small></td><td>{{ g.punto_partida }} &rarr; {{ g.punto_llegada }}</td><td><strong class="text-primary">{{ g.peso_total_kg }} kg</strong></td></tr>
-{% else %}<tr><td colspan="5" class="text-center py-4 text-muted">No hay guías de remisión emitidas.</td></tr>{% endfor %}
-</tbody></table></div></div>
-<div class="modal fade" id="m" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-primary text-white"><h5 class="modal-title fw-bold">Emitir Guía de Remisión</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><form method="POST"><div class="modal-body"><input type="text" name="numero_guia" class="form-control mb-3" placeholder="T001-000001" required><input type="date" name="fecha_traslado" class="form-control mb-3" required><input type="text" name="destinatario" class="form-control mb-3" placeholder="Destinatario" required><input type="text" name="ruc_destinatario" class="form-control mb-3" placeholder="RUC Destinatario" required><input type="text" name="punto_partida" class="form-control mb-3" placeholder="Punto de Partida (Mina)" required><input type="text" name="punto_llegada" class="form-control mb-3" placeholder="Punto de Llegada (Planta/Puerto)" required><input type="number" step="0.01" name="peso_total_kg" class="form-control mb-3" placeholder="Peso Total Cargo (kg)" required></div><div class="modal-footer"><button type="submit" class="btn btn-primary fw-bold">Emitir Guía</button></div></form></div></div></div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Guías de remisión remitente</h2>
+    {% if puede('guias_remision', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalGuia" {{ 'disabled' if not pendientes }}>
+        <i class="bi bi-plus-circle me-1"></i>Emitir guía</button>
+    {% endif %}
+</div>
+<p class="small text-muted">Destinatario, RUC, peso en toneladas y ruta se jalan de la venta; solo completas el número, la fecha de traslado y el resto. {{ pendientes|length }} venta(s) sin guía.</p>
+
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>N° Guía</th><th>Fecha traslado</th><th>Destinatario / RUC</th><th>Mineral</th><th>Ruta</th><th>Transporte</th><th class="text-end">Peso</th></tr></thead>
+    <tbody>
+    {% for g in guias %}
+    <tr><td><strong>{{ g.numero_guia }}</strong>{% if g.id_venta %}<small class="d-block text-muted">Venta #{{ g.id_venta }}</small>{% endif %}</td>
+        <td>{{ g.fecha_traslado.strftime('%d/%m/%Y') }}</td>
+        <td>{{ g.destinatario }}<small class="d-block text-muted">RUC: {{ g.ruc_destinatario or '—' }}</small></td>
+        <td>{{ g.mineral or '—' }}<small class="d-block text-muted">{{ g.motivo_traslado or '' }}</small></td>
+        <td>{{ g.punto_partida }} &rarr; {{ g.punto_llegada }}</td>
+        <td>{{ g.placa or '' }}<small class="d-block text-muted">{{ g.chofer or '' }}</small></td>
+        <td class="text-end fw-bold">{{ g.peso_toneladas or (g.peso_total_kg / 1000) }} TM</td></tr>
+    {% else %}<tr><td colspan="7" class="text-center py-4 text-muted">No hay guías de remisión emitidas.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="modal fade" id="modalGuia" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Emitir guía de remisión</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <label class="form-label fw-bold">Venta / despacho</label>
+        <select name="id_venta" id="guiaVenta" class="form-select mb-3" required>
+            {% for v in pendientes %}<option value="{{ v.id_venta }}" data-cliente="{{ v.cliente }}" data-ruc="{{ v.ruc_cliente or '' }}"
+                data-ton="{{ v.toneladas }}" data-mineral="{{ v.mineral }}" data-partida="{{ v.punto_partida or '' }}"
+                data-llegada="{{ v.punto_llegada or '' }}" data-fecha="{{ v.fecha_transporte or v.fecha }}"
+                data-placa="{{ v.placa or '' }}" data-chofer="{{ v.chofer or '' }}" {{ 'selected' if sel == v.id_venta }}>
+                #{{ v.id_venta }} · {{ v.fecha.strftime('%d/%m/%Y') }} · {{ v.cliente }} · {{ v.toneladas }} TM</option>{% endfor %}
+        </select>
+        <div class="row bg-light rounded p-2 mb-3 mx-0">
+            <div class="col-md-5"><small class="text-muted">Destinatario</small><input id="gCliente" class="form-control form-control-sm" readonly></div>
+            <div class="col-md-3"><small class="text-muted">RUC</small><input id="gRuc" class="form-control form-control-sm" readonly></div>
+            <div class="col-md-2"><small class="text-muted">Peso (TM)</small><input id="gTon" class="form-control form-control-sm" readonly></div>
+            <div class="col-md-2"><small class="text-muted">Mineral</small><input id="gMineral" class="form-control form-control-sm" readonly></div>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">N° de guía</label><input type="text" name="numero_guia" class="form-control" placeholder="T001-000001" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha de traslado</label><input type="date" name="fecha_traslado" id="gFecha" class="form-control" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Motivo</label>
+                <select name="motivo_traslado" class="form-select"><option>Venta</option><option>Traslado a planta</option><option>Traslado entre almacenes</option><option>Otros</option></select></div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Punto de partida</label><input type="text" name="punto_partida" id="gPartida" class="form-control" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Punto de llegada</label><input type="text" name="punto_llegada" id="gLlegada" class="form-control" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Placa</label><input type="text" name="placa" id="gPlaca" class="form-control"></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Chofer</label><input type="text" name="chofer" id="gChofer" class="form-control"></div>
+        </div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Emitir guía</button></div></form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+    var s = document.getElementById('guiaVenta'); if (!s) return;
+    var mapa = {gCliente: 'cliente', gRuc: 'ruc', gTon: 'ton', gMineral: 'mineral', gFecha: 'fecha',
+                gPartida: 'partida', gLlegada: 'llegada', gPlaca: 'placa', gChofer: 'chofer'};
+    function llenar() { var d = s.selectedOptions[0] ? s.selectedOptions[0].dataset : {};
+        Object.keys(mapa).forEach(function (id) { document.getElementById(id).value = d[mapa[id]] || ''; }); }
+    s.addEventListener('change', llenar); llenar();
+    {% if sel %}new bootstrap.Modal(document.getElementById('modalGuia')).show();{% endif %}
+})();
+</script>
 {% endblock %}

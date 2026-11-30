@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+{% set errores = resultados|selectattr('nivel', 'equalto', 'error')|rejectattr('ok')|list %}
+{% set avisos = resultados|selectattr('nivel', 'equalto', 'aviso')|rejectattr('ok')|list %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-clipboard-check me-2 text-primary"></i>Verificación de integridad</h2>
+    <a href="{{ url_for('modulo_auditoria') }}" class="btn btn-secondary">Volver a Auditoría</a>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Verificaciones</small><h3 class="fw-bold mb-0">{{ resultados|length }}</h3></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Errores</small>
+        <h3 class="fw-bold mb-0 {{ 'text-danger' if errores }}">{{ errores|length }}</h3></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi oro"><small class="text-muted text-uppercase fw-bold">Pendientes (avisos)</small><h3 class="fw-bold mb-0">{{ avisos|length }}</h3></div></div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-sm align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>Área</th><th>Verificación</th><th class="text-end">Registros con problema</th><th>Estado</th></tr></thead>
+    <tbody>
+    {% for r in resultados %}
+    <tr><td class="text-muted">{{ r.grupo }}</td><td>{{ r.nombre }}</td><td class="text-end">{{ r.cantidad }}</td>
+        <td>{% if r.ok %}<span class="badge bg-success">OK</span>{% elif r.nivel == 'error' %}<span class="badge bg-danger">REVISAR</span>{% else %}<span class="badge bg-warning">PENDIENTE</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Relaciones de cada tabla de la base de datos</div>
+<div class="card-body p-0"><div class="table-responsive">
+<table class="table table-sm mb-0 small">
+    <thead class="table-dark"><tr><th>Tabla</th><th>Se relaciona con (FK)</th><th>La usan</th></tr></thead>
+    <tbody>
+    {% for t in tablas %}
+    <tr class="{{ 'table-danger' if not t.se_relaciona_con and not t.la_usan }}"><td><code>{{ t.tabla }}</code></td>
+        <td>{{ t.se_relaciona_con or '—' }}</td><td>{{ t.la_usan or '—' }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table></div></div></div>
+{% endblock %}

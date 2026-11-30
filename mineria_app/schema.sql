@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS auditoria_logs (
 -- =====================================================================
 
 INSERT INTO roles (nombre_rol) VALUES
-    ('gerente_general'), ('subgerente'), ('contador'), ('supervisor'), ('obrero')
+    ('gerente_general'), ('subgerente'), ('contador'), ('supervisor'), ('obrero'), ('encargado_campo')
 ON CONFLICT (nombre_rol) DO NOTHING;
 
 INSERT INTO zonas (nombre) VALUES
@@ -372,12 +372,36 @@ WHERE r.nombre_rol IN ('gerente_general', 'subgerente')
 ON CONFLICT (id_rol, id_modulo) DO UPDATE
 SET puede_ver = TRUE, puede_crear = TRUE, puede_editar = TRUE, puede_eliminar = TRUE;
 
--- Contador: módulos financieros/administrativos
+-- Contador: ve y registra movimientos financieros, sin editar/borrar,
+-- sin acceso a maquinaria/mantenimiento/seguridad/auditoría
+INSERT INTO permisos_modulo (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
+SELECT r.id_rol, m.id_modulo, TRUE, TRUE, FALSE, FALSE
+FROM roles r CROSS JOIN modulos m
+WHERE r.nombre_rol = 'contador'
+  AND m.nombre_modulo IN ('planilla', 'costos', 'facturacion', 'compras', 'ventas', 'guias_remision')
+ON CONFLICT (id_rol, id_modulo) DO UPDATE
+SET puede_ver = TRUE, puede_crear = TRUE, puede_editar = FALSE, puede_eliminar = FALSE;
+
+-- Contador: también puede crear y editar empleados (a cargo de RRHH/planilla)
 INSERT INTO permisos_modulo (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
 SELECT r.id_rol, m.id_modulo, TRUE, TRUE, TRUE, FALSE
 FROM roles r CROSS JOIN modulos m
-WHERE r.nombre_rol = 'contador'
-  AND m.nombre_modulo IN ('planilla', 'costos', 'facturacion', 'compras', 'ventas', 'empleados', 'auditoria', 'inventario')
+WHERE r.nombre_rol = 'contador' AND m.nombre_modulo = 'empleados'
+ON CONFLICT (id_rol, id_modulo) DO UPDATE
+SET puede_ver = TRUE, puede_crear = TRUE, puede_editar = TRUE, puede_eliminar = FALSE;
+
+-- Encargado de campo: asistencia y alimentación/comedor con edición (para corregir el día),
+-- producción solo para agregar datos, sin editar ni borrar
+INSERT INTO permisos_modulo (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
+SELECT r.id_rol, m.id_modulo, TRUE, TRUE, TRUE, FALSE
+FROM roles r CROSS JOIN modulos m
+WHERE r.nombre_rol = 'encargado_campo' AND m.nombre_modulo IN ('asistencia', 'alimentacion')
+ON CONFLICT (id_rol, id_modulo) DO NOTHING;
+
+INSERT INTO permisos_modulo (id_rol, id_modulo, puede_ver, puede_crear, puede_editar, puede_eliminar)
+SELECT r.id_rol, m.id_modulo, TRUE, TRUE, FALSE, FALSE
+FROM roles r CROSS JOIN modulos m
+WHERE r.nombre_rol = 'encargado_campo' AND m.nombre_modulo = 'produccion'
 ON CONFLICT (id_rol, id_modulo) DO NOTHING;
 
 -- Supervisor: módulos operativos de campo

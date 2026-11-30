@@ -1,147 +1,122 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold"><i class="bi bi-truck me-2 text-success"></i>Ventas y Despacho de Mineral</h2>
-    <button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#modalVenta">
-        <i class="bi bi-plus-circle me-1"></i> Registrar Venta / Guía
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-truck me-2 text-primary"></i>Ventas y despacho de mineral</h2>
+    {% if puede('ventas', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalVenta" {{ 'disabled' if not lotes }}>
+        <i class="bi bi-plus-circle me-1"></i> Registrar venta
     </button>
+    {% endif %}
 </div>
 
-<!-- TABLA DE VENTAS -->
+<div class="alert alert-light border small mb-3">
+    <i class="bi bi-diagram-3 me-1"></i> Flujo: <strong>Producción</strong> → <strong>Procesamiento (lote)</strong> → <strong>Venta</strong> →
+    <strong>Guía de remisión</strong> y <strong>Factura</strong>. Solo se puede vender concentrado de un lote procesado.
+    {% if not lotes %}<span class="text-danger fw-bold d-block mt-1">No hay lotes con concentrado disponible: registra primero la producción y su procesamiento.</span>{% endif %}
+</div>
+
 <div class="card border-0 shadow-sm">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Fecha</th>
-                        <th>N° Guía</th>
-                        <th>Cliente / Destinatario</th>
-                        <th>Mineral Despachado</th>
-                        <th>Toneladas (TM)</th>
-                        <th>Precio/TM (S/)</th>
-                        <th>Total Venta (S/)</th>
-                        <th>Transporte / Chofer</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if ventas %}
-                        {% for v in ventas %}
-                        <tr>
-                            <td><strong>{{ v.fecha }}</strong></td>
-                            <td><code>{{ v.guia_remision }}</code></td>
-                            <td><strong>{{ v.cliente }}</strong></td>
-                            <td><span class="badge bg-warning text-dark fs-6">{{ v.mineral }}</span></td>
-                            <td>{{ v.toneladas }} TM</td>
-                            <td>S/ {{ "%.2f"|format(v.precio_tm or 0) }}</td>
-                            <td><strong class="text-success fs-6">S/ {{ "%.2f"|format(v.total or 0) }}</strong></td>
-                            <td>
-                                <small class="d-block"><strong>Placa:</strong> {{ v.placa or 'N/A' }}</small>
-                                <small class="text-muted"><strong>Chofer:</strong> {{ v.chofer or 'N/A' }}</small>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">No hay registros de ventas o despachos. Haz clic en "Registrar Venta / Guía".</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-dark"><tr>
+                <th>Fecha</th><th>Cliente / RUC</th><th>Lote</th><th>Mineral</th><th class="text-end">TM</th>
+                <th class="text-end">Precio/TM</th><th class="text-end">Total</th><th>Transporte</th><th>Guía</th><th>Factura</th>
+            </tr></thead>
+            <tbody>
+            {% for v in ventas %}
+            <tr>
+                <td class="text-nowrap"><strong>{{ v.fecha.strftime('%d/%m/%Y') }}</strong></td>
+                <td><strong>{{ v.cliente }}</strong><small class="d-block text-muted">RUC: {{ v.ruc_cliente or 'falta' }}</small></td>
+                <td>{{ v.lote_origen or '—' }}</td>
+                <td><span class="badge bg-warning">{{ v.mineral }}</span></td>
+                <td class="text-end">{{ v.toneladas }}</td>
+                <td class="text-end">{{ v.precio_tm|soles }}</td>
+                <td class="text-end fw-bold">{{ v.total|soles }}</td>
+                <td><small class="d-block">{{ v.fecha_transporte.strftime('%d/%m/%Y') if v.fecha_transporte else '' }}</small>
+                    <small class="d-block text-muted">{{ v.punto_partida or '' }}{% if v.punto_llegada %} → {{ v.punto_llegada }}{% endif %}</small>
+                    <small class="text-muted">{{ v.placa or '' }} {{ v.chofer or '' }}</small></td>
+                <td>{% if v.numero_guia %}<code>{{ v.numero_guia }}</code>
+                    {% elif puede('guias_remision', 'puede_crear') %}<a class="btn btn-sm btn-crear" href="{{ url_for('modulo_guias_remision', id_venta=v.id_venta) }}">Emitir</a>
+                    {% else %}<span class="badge bg-danger">Pendiente</span>{% endif %}</td>
+                <td>{% if v.numero_factura %}<code>{{ v.numero_factura }}</code>
+                    {% elif puede('facturacion', 'puede_crear') %}<a class="btn btn-sm btn-crear" href="{{ url_for('modulo_facturacion', id_venta=v.id_venta) }}">Facturar</a>
+                    {% else %}<span class="badge bg-danger">Pendiente</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="text-center py-4 text-muted">No hay ventas registradas.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
 </div>
 
-<!-- MODAL REGISTRO DE VENTA Y DESPACHO -->
-<div class="modal fade" id="modalVenta" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-text me-2"></i>Nueva Guía de Remisión y Venta</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form method="POST">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Fecha de Despacho</label>
-                            <input type="date" name="fecha" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">N° Guía de Remisión</label>
-                            <input type="text" name="guia_remision" class="form-control" placeholder="Ej: T001-000452" required>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Cliente / Destinatario</label>
-                            <input type="text" name="cliente" class="form-control" placeholder="Ej: Minera Las Bambas S.A." required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Tipo de Mineral</label>
-                            <select name="mineral" class="form-select" required>
-                                <option value="" disabled selected>Selecciona el mineral...</option>
-                                <option value="Mineral de Oro">Mineral de Oro (Au)</option>
-                                <option value="Mineral de Plata">Mineral de Plata (Ag)</option>
-                                <option value="Mineral de Cobre">Mineral de Cobre (Cu)</option>
-                                <option value="Mineral de Plomo / Zinc">Mineral de Plomo / Zinc (Pb/Zn)</option>
-                                <option value="Concentrado Polimetálico">Concentrado Polimetálico</option>
-                                <option value="Concentrado de Cobre">Concentrado de Cobre</option>
-                                <option value="Concentrado de Oro / Plata">Concentrado de Oro / Plata</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label fw-bold">Toneladas Despachadas (TM)</label>
-                            <input type="number" step="0.01" name="toneladas" id="ventaToneladas" class="form-control" placeholder="Ej: 30.00" required>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label fw-bold">Precio por TM (S/)</label>
-                            <input type="number" step="0.01" name="precio_tm" id="ventaPrecioTm" class="form-control" placeholder="Ej: 1650.00" required>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label fw-bold">Total Estimado (S/)</label>
-                            <input type="text" id="ventaTotalEstimado" class="form-control" placeholder="Se calcula automáticamente" readonly>
-                        </div>
-                    </div>
-
-                    <hr>
-                    <h6 class="fw-bold text-success mb-3"><i class="bi bi-truck me-1"></i>Datos del Transporte</h6>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Placa del Vehículo</label>
-                            <input type="text" name="placa" class="form-control" placeholder="Ej: F3X-892" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Nombre del Chofer</label>
-                            <input type="text" name="chofer" class="form-control" placeholder="Ej: Carlos Mendoza" required>
-                        </div>
-                    </div>
-                    <script>
-                    (function() {
-                        var ton = document.getElementById('ventaToneladas');
-                        var precio = document.getElementById('ventaPrecioTm');
-                        var total = document.getElementById('ventaTotalEstimado');
-                        function recalc() {
-                            var t = parseFloat(ton.value) || 0;
-                            var p = parseFloat(precio.value) || 0;
-                            total.value = (t * p).toFixed(2);
-                        }
-                        ton.addEventListener('input', recalc);
-                        precio.addEventListener('input', recalc);
-                    })();
-                    </script>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-success fw-bold">Emitir Guía y Despachar</button>
-                </div>
-            </form>
+<div class="modal fade" id="modalVenta" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-truck me-2"></i>Nueva venta y despacho</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <div class="mb-3"><label class="form-label fw-bold">Lote procesado (origen del mineral)</label>
+            <select name="id_procesamiento" id="ventaLote" class="form-select" required>
+                {% for l in lotes %}<option value="{{ l.id_procesamiento }}" data-disp="{{ l.disponible_tm }}">
+                    {{ l.lote_origen }} — {{ l.planta_concentradora }} — disponible {{ l.disponible_tm }} TM{% if l.leyes %} ({{ l.leyes }}){% endif %}</option>{% endfor %}
+            </select></div>
+        <div class="row">
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha de venta</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-md-5 mb-3"><label class="form-label fw-bold">Cliente</label><input type="text" name="cliente" id="ventaCliente" class="form-control" list="listaClientes" required>
+                <datalist id="listaClientes">{% for c in clientes %}<option value="{{ c.razon_social }}" data-ruc="{{ c.ruc }}">{% endfor %}</datalist></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">RUC del cliente</label>
+                <input type="text" name="ruc_cliente" id="ventaRuc" class="form-control" pattern="(10|15|16|17|20)[0-9]{9}" maxlength="11" title="11 dígitos" required></div>
+        </div>
+        <div class="row">
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Mineral / producto</label>
+                <select name="mineral" class="form-select" required>
+                    <option value="Concentrado de Cobre">Concentrado de Cobre</option>
+                    <option value="Concentrado de Oro / Plata">Concentrado de Oro / Plata</option>
+                    <option value="Concentrado Polimetálico">Concentrado Polimetálico</option>
+                    <option value="Concentrado de Plomo / Zinc">Concentrado de Plomo / Zinc</option>
+                </select></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Toneladas (TM)</label>
+                <input type="number" step="0.01" min="0.01" name="toneladas" id="ventaToneladas" class="form-control" required>
+                <small class="text-muted" id="ventaDisp"></small></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Precio por TM (S/)</label>
+                <input type="number" step="0.01" min="0.01" name="precio_tm" id="ventaPrecioTm" class="form-control" required></div>
+            <div class="col-md-2 mb-3"><label class="form-label fw-bold">Total</label>
+                <input type="text" id="ventaTotal" class="form-control" readonly></div>
+        </div>
+        <hr><h6 class="fw-bold mb-3"><i class="bi bi-truck me-1"></i>Despacho (lo usa la guía de remisión)</h6>
+        <div class="row">
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha de transporte</label><input type="date" name="fecha_transporte" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de partida</label><input type="text" name="punto_partida" class="form-control" value="Mina Cerro Bayo - Áncash" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de llegada</label><input type="text" name="punto_llegada" class="form-control" placeholder="Ej: Planta / almacén del cliente" required></div>
+        </div>
+        <div class="row">
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Placa</label><input type="text" name="placa" class="form-control" placeholder="Ej: F3X-892" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Chofer</label><input type="text" name="chofer" class="form-control" required></div>
         </div>
     </div>
-</div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-crear fw-bold">Registrar venta</button></div></form>
+</div></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var lote = document.getElementById('ventaLote'), ton = document.getElementById('ventaToneladas'),
+        precio = document.getElementById('ventaPrecioTm'), total = document.getElementById('ventaTotal'),
+        disp = document.getElementById('ventaDisp');
+    if (!lote) return;
+    function actualizar() {
+        var d = parseFloat(lote.selectedOptions[0] ? lote.selectedOptions[0].dataset.disp : 0) || 0;
+        ton.max = d; disp.textContent = 'Máximo ' + d + ' TM';
+        total.value = ((parseFloat(ton.value) || 0) * (parseFloat(precio.value) || 0)).toFixed(2);
+    }
+    [lote, ton, precio].forEach(function (el) { el.addEventListener('input', actualizar); });
+    document.getElementById('ventaCliente').addEventListener('change', function () {
+        var o = document.querySelector('#listaClientes option[value="' + this.value.replace(/"/g, '\\"') + '"]');
+        if (o) document.getElementById('ventaRuc').value = o.dataset.ruc;
+    });
+    actualizar();
+})();
+</script>
 {% endblock %}

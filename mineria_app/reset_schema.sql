@@ -1,8 +1,19 @@
 -- =====================================================================
 -- BORRA TODAS LAS TABLAS VIEJAS (estaban vacías / eran de prueba)
--- Ejecuta esto UNA VEZ, y luego corre schema.sql completo a continuación.
+-- ¡CUIDADO! Borra TODOS los datos, incluidos los gastos del cuaderno.
+-- Después corre, en orden: schema.sql, migracion_v2.sql y datos_cuaderno_ecb_2026.sql.
 -- =====================================================================
 
+-- Tablas de la versión 2 (primero, porque dependen de las demás)
+DROP TABLE IF EXISTS respaldos CASCADE;
+DROP TABLE IF EXISTS consumo_diario CASCADE;
+DROP TABLE IF EXISTS gastos CASCADE;
+DROP TABLE IF EXISTS presupuestos CASCADE;
+DROP TABLE IF EXISTS adelantos CASCADE;
+DROP TABLE IF EXISTS viajes CASCADE;
+DROP TABLE IF EXISTS categorias_gasto CASCADE;
+DROP TABLE IF EXISTS catalogo_clientes CASCADE;
+DROP TABLE IF EXISTS catalogo_proveedores CASCADE;
 DROP TABLE IF EXISTS auditoria_logs CASCADE;
 DROP TABLE IF EXISTS seguridad_incidentes CASCADE;
 DROP TABLE IF EXISTS voladuras CASCADE;

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-signpost-split me-2 text-primary"></i>Viajes de abastecimiento a la mina</h2>
+    {% if puede('viajes', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalViaje"><i class="bi bi-plus-circle me-1"></i> Registrar viaje</button>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Viajes registrados</small><h3 class="fw-bold mb-0">{{ viajes|length }}</h3></div></div>
+    {% for r in por_responsable[:3] %}
+    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi plata"><small class="text-muted text-uppercase fw-bold">{{ r.responsable }}</small><h3 class="fw-bold mb-0">{{ r.n }} <small class="fs-6 text-muted">viajes</small></h3></div></div>
+    {% endfor %}
+</div>
+
+<div class="row g-3">
+<div class="col-lg-9">
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>Fecha</th><th>Responsable</th><th>Destino</th><th>Qué llevó / motivo</th><th>Vehículo</th><th class="text-end">Gastos de ese día</th></tr></thead>
+    <tbody>
+    {% for v in viajes %}
+    <tr>
+        <td class="text-nowrap">{{ v.fecha.strftime('%d/%m/%Y') }}</td>
+        <td><strong>{{ v.responsable }}</strong>{% if v.id_empleado %}<small class="d-block text-muted"><i class="bi bi-person-check"></i> {{ v.cargo or 'Empleado' }}</small>{% endif %}</td>
+        <td><span class="badge {{ 'bg-warning' if v.destino == 'ECB' else 'bg-secondary' }}">{{ v.destino }}</span></td>
+        <td>{{ v.detalle or '—' }}{% if v.por_verificar %} <span class="badge bg-danger">Por verificar</span>{% endif %}</td>
+        <td>{{ v.vehiculo or '' }}</td>
+        <td class="text-end">{% if v.gasto_dia > 0 and puede('gastos') %}<a href="{{ url_for('control.modulo_gastos', periodo=v.fecha.strftime('%Y-%m')) }}">S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}</a>{% elif v.gasto_dia > 0 %}S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}{% else %}—{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="text-center text-muted py-4">No hay viajes registrados.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+</div>
+<div class="col-lg-3">
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold">Fotos del cuaderno</h6>
+        {% for r in respaldos %}
+        <a href="{{ url_for('control.ver_respaldo', id_respaldo=r.id_respaldo) }}" target="_blank" class="d-block mb-2">
+            <img src="{{ url_for('control.ver_respaldo', id_respaldo=r.id_respaldo) }}" class="foto-respaldo" alt="{{ r.titulo }}"></a>
+        <small class="d-block text-muted mb-2">{{ r.titulo }}</small>
+        {% else %}<p class="small text-muted">Sin fotos.</p>{% endfor %}
+        {% if puede('viajes', 'puede_crear') %}
+        <form method="POST" action="{{ url_for('control.subir_respaldo_viajes') }}" enctype="multipart/form-data">
+            <input type="text" name="titulo" class="form-control form-control-sm mb-1" placeholder="Título" required>
+            <input type="text" name="descripcion" class="form-control form-control-sm mb-1" placeholder="Descripción (opcional)">
+            <input type="file" name="archivo" class="form-control form-control-sm mb-1" accept="image/*,.pdf" required>
+            <button class="btn btn-crear btn-sm w-100">Subir foto</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+<div class="modal fade" id="modalViaje" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Registrar viaje</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control mb-2" value="{{ hoy }}" required>
+        <label class="form-label fw-bold">Empleado</label>
+        <select name="id_empleado" class="form-select mb-1"><option value="">— Otra persona (no es empleado) —</option>
+            {% for p in personal %}<option value="{{ p.id_empleado }}">{{ p.nombre }}</option>{% endfor %}</select>
+        <input type="text" name="responsable" class="form-control mb-2" placeholder="Nombre (si no es empleado o para precisar)">
+        <label class="form-label fw-bold">Destino</label><input type="text" name="destino" class="form-control mb-2" value="ECB" list="destinos">
+        <datalist id="destinos"><option value="ECB"><option value="Huaraz"><option value="Lima"><option value="Cátac"></datalist>
+        <label class="form-label fw-bold">Qué llevó / motivo</label><textarea name="detalle" class="form-control mb-2" rows="2" placeholder="Ej: víveres, combustible y EPPs"></textarea>
+        <label class="form-label fw-bold">Vehículo (opcional)</label><input type="text" name="vehiculo" class="form-control" placeholder="Ej: camioneta alquilada">
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
+</div></div></div>
+{% endblock %}

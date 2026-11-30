@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from werkzeug.security import check_password_hash
 from config import get_db_connection
+from decoradores import registrar_auditoria
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -34,15 +35,19 @@ def login():
             session['id_rol'] = user['id_rol']
             session['nombre_rol'] = user['nombre_rol']
 
+            registrar_auditoria('Inicio de sesión', 'login', 'info')
             flash(f'¡Bienvenido/a {user["username"]}!', 'success')
             return redirect(url_for('dashboard'))
 
+        registrar_auditoria(f'Intento de inicio de sesión fallido para "{(username or "")[:40]}"', 'login', 'error')
         flash('Usuario o contraseña incorrectos.', 'danger')
 
     return render_template('login.html')
 
 @auth_bp.route('/logout')
 def logout():
+    if session.get('user_id'):
+        registrar_auditoria('Cierre de sesión', 'login', 'info')
     session.clear()
     flash('Has cerrado sesión correctamente.', 'info')
     return redirect(url_for('auth.login'))

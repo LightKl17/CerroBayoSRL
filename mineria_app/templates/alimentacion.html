@@ -3,9 +3,11 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="fw-bold"><i class="bi bi-cup-hot me-2 text-warning"></i>Gestión de Comedor y Alimentación</h2>
+    {% if puede('alimentacion', 'puede_crear') %}
     <button class="btn btn-warning fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalAlimentacion">
         <i class="bi bi-plus-circle me-1"></i> Registrar Servido / Raciones
     </button>
+    {% endif %}
 </div>
 
 <div class="card border-0 shadow-sm">
@@ -19,6 +21,7 @@
                     <tr>
                         <th>Fecha</th>
                         <th>Comida</th>
+                        <th>Menú / insumos usados</th>
                         <th>Personas Atendidas</th>
                         <th>Costo Incurrido</th>
                         <th>Costo Promedio / Persona</th>
@@ -31,6 +34,8 @@
                         <tr>
                             <td><strong>{{ r.fecha }}</strong></td>
                             <td><span class="badge bg-info text-dark text-uppercase">{{ r.tipo_comida }}</span></td>
+                            <td><strong>{{ r.menu or '—' }}</strong>
+                                {% if r.insumos %}<small class="d-block text-muted">{{ r.insumos }}</small>{% endif %}</td>
                             <td><i class="bi bi-people me-1"></i>{{ r.cantidad_personas }} raciones</td>
                             <td><strong class="text-success">S/ {{ "%.2f"|format(r.costo or 0) }}</strong></td>
                             <td>
@@ -45,7 +50,7 @@
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">No hay registros de alimentación en el sistema.</td>
+                            <td colspan="7" class="text-center py-4 text-muted">No hay registros de alimentación en el sistema.</td>
                         </tr>
                     {% endif %}
                 </tbody>
@@ -56,7 +61,7 @@
 
 <!-- MODAL ALIMENTACIÓN -->
 <div class="modal fade" id="modalAlimentacion" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title fw-bold">Registrar Servicio de Comedor</h5>
@@ -83,9 +88,22 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Costo Total (S/)</label>
-                            <input type="number" step="0.01" name="costo" class="form-control" placeholder="Ej: 180.00" required>
+                            <input type="number" step="0.01" min="0" name="costo" class="form-control" placeholder="Vacío = se calcula con los insumos">
                         </div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label">Menú (lo que se cocinó)</label>
+                        <input type="text" name="menu" class="form-control" placeholder="Ej: Caldo de gallina, arroz con pollo, mate de coca">
+                    </div>
+                    <label class="form-label">Insumos usados (se descuentan del inventario)</label>
+                    {% for n in range(1, 5) %}
+                    <div class="row g-2 mb-2">
+                        <div class="col-8"><select name="item_{{ n }}" class="form-select form-select-sm"><option value="">— insumo —</option>
+                            {% for i in items %}<option value="{{ i.id_item }}">{{ i.nombre_item }} (stock {{ i.stock_actual }} {{ i.unidad_medida or '' }})</option>{% endfor %}</select></div>
+                        <div class="col-4"><input type="number" step="0.01" min="0" name="cant_{{ n }}" class="form-control form-control-sm" placeholder="Cantidad"></div>
+                    </div>
+                    {% endfor %}
+                    {% if not items %}<small class="text-muted d-block mb-2">No hay víveres con stock. Regístralos en Compras (categoría Alimentos).</small>{% endif %}
                     <div class="mb-3">
                         <label class="form-label">Responsable / Cocinero</label>
                         <select name="id_responsable" class="form-select">

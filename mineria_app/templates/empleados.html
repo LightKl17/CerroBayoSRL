@@ -3,9 +3,11 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="fw-bold"><i class="bi bi-people me-2 text-warning"></i>Gestión de Personal y Empleados</h2>
+    {% if puede('empleados', 'puede_crear') %}
     <button class="btn btn-warning fw-bold text-dark" data-bs-toggle="modal" data-bs-target="#modalEmpleado">
         <i class="bi bi-person-plus-fill me-1"></i> Registrar Empleado
     </button>
+    {% endif %}
 </div>
 
 <!-- TABLA DE EMPLEADOS -->
@@ -43,6 +45,7 @@
                                 {% else %}
                                     <span class="badge bg-light text-dark border">Ninguno</span>
                                 {% endif %}
+                                {% if e.con_seguro == false %}<span class="badge bg-danger d-block mt-1">Sin seguro</span>{% endif %}
                             </td>
                             <td>
                                 {% if e.estado == 'activo' %}
@@ -52,9 +55,11 @@
                                 {% endif %}
                             </td>
                             <td class="text-center">
-                                <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalEdit{{ e.id_empleado }}">
+{% if puede('empleados', 'puede_editar') %}
+                                <button class="btn btn-sm btn-editar" data-bs-toggle="modal" data-bs-target="#modalEdit{{ e.id_empleado }}">
                                     <i class="bi bi-pencil-square"></i> Editar
                                 </button>
+{% endif %}
 
                                 <!-- MODAL EDITAR EMPLEADO -->
                                 <div class="modal fade" id="modalEdit{{ e.id_empleado }}" tabindex="-1">
@@ -112,6 +117,10 @@
                                                         <div class="col-md-6 mb-3">
                                                             <label class="form-label fw-bold">Nombre AFP (Si aplica)</label>
                                                             <input type="text" name="afp_nombre" class="form-control" value="{{ e.afp_nombre or '' }}" placeholder="Ej: Habitat, Prima, Integra">
+                                                        </div>
+                                                        <div class="col-md-12 mb-3">
+                                                            <label class="form-check-label"><input type="checkbox" name="con_seguro" value="1" class="form-check-input me-1" {{ 'checked' if e.con_seguro != false }}>
+                                                            Tiene seguro (EsSalud y aporte pensionario). Si no se marca, va como planilla sin seguro.</label>
                                                         </div>
                                                         <div class="col-md-12 mb-3">
                                                             <label class="form-label fw-bold">Rol en el Sistema</label>
@@ -192,6 +201,10 @@
                     <div class="mb-3">
                         <label class="form-label fw-bold">Nombre AFP (Si aplica)</label>
                         <input type="text" name="afp_nombre" class="form-control" placeholder="Ej: Habitat, Prima, Integra, Profuturo">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-check-label"><input type="checkbox" name="con_seguro" value="1" class="form-check-input me-1" checked>
+                        Tiene seguro (EsSalud y aporte pensionario). Si no se marca, va como planilla sin seguro.</label>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Rol en el Sistema</label>

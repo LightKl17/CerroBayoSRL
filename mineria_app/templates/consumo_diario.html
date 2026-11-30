@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h2 class="fw-bold mb-0"><i class="bi bi-journal-check me-2 text-primary"></i>Consumo diario</h2>
+    {% if puede('consumo_diario', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalConsumo"><i class="bi bi-plus-circle me-1"></i> Registrar lo usado hoy</button>
+    {% endif %}
+</div>
+<p class="text-muted small">Historial de lo que se cocina y lo que se usa cada día (víveres, combustible, explosivos, lubricantes…).
+   Cada consumo se descuenta del inventario, así que primero debe registrarse la compra.</p>
+
+<form method="GET" class="card border-0 shadow-sm p-3 mb-3 row g-2 flex-row align-items-end mx-0">
+    <div class="col-md-3"><label class="form-label small fw-bold">Desde</label><input type="date" name="desde" value="{{ desde }}" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label small fw-bold">Hasta</label><input type="date" name="hasta" value="{{ hasta }}" class="form-control"></div>
+    <div class="col-md-3"><label class="form-label small fw-bold">Área</label>
+        <select name="area" class="form-select"><option value="">Todas</option>
+            {% for k, n in areas %}<option value="{{ k }}" {{ 'selected' if area == k }}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><button class="btn btn-secondary w-100">Filtrar</button></div>
+</form>
+
+{% for d in historial %}
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong><i class="bi bi-calendar-day me-1 text-primary"></i>{{ d.fecha|fecha_larga }}</strong>
+        <span>
+            {% if d.costo > 0 %}<span class="badge bg-warning">Consumo valorizado: S/ {{ "{:,.2f}".format(d.costo) }}</span>{% endif %}
+            {% if d.gastos %}<span class="badge bg-secondary">Gastos del día: S/ {{ "{:,.2f}".format(d.gastos.total|float) }}</span>{% endif %}
+        </span>
+    </div>
+    <div class="card-body py-2">
+        {% if d.comidas %}
+        <div class="mb-2"><span class="fw-bold small text-uppercase text-muted">Comedor</span>
+            <ul class="mb-1 small">
+            {% for m in d.comidas %}<li><strong class="text-capitalize">{{ m.tipo_comida }}</strong> ({{ m.cantidad_personas }} personas): {{ m.menu or 'menú no registrado' }}</li>{% endfor %}
+            </ul></div>
+        {% endif %}
+        {% if d.consumos %}
+        <table class="table table-sm mb-0 small align-middle">
+            <thead><tr><th>Área</th><th>Insumo</th><th class="text-end">Cantidad</th><th class="text-end">Costo</th><th>Máquina / responsable</th><th>Obs.</th></tr></thead>
+            <tbody>
+            {% for c in d.consumos %}
+            <tr><td><span class="badge bg-secondary text-capitalize">{{ c.area }}</span></td><td>{{ c.nombre_item }}</td>
+                <td class="text-end">{{ c.cantidad }} {{ c.unidad_medida or '' }}</td>
+                <td class="text-end">S/ {{ "{:,.2f}".format(c.costo|float) }}</td>
+                <td>{{ c.maquina or '' }} {{ c.responsable or '' }}</td><td class="text-muted">{{ c.observacion or '' }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% elif not d.comidas %}<p class="small text-muted mb-0">Sin consumos.</p>{% endif %}
+    </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-4 text-center text-muted">No hay consumos ni comidas registradas entre {{ desde }} y {{ hasta }}.</div>
+{% endfor %}
+
+<div class="modal fade" id="modalConsumo" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Registrar consumo</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        {% if not items %}<div class="alert alert-warning small">No hay insumos con stock. Registra primero la compra en el módulo Compras.</div>{% endif %}
+        <div class="row">
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Área</label>
+                <select name="area" class="form-select" required>{% for k, n in areas %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        </div>
+        <label class="form-label fw-bold">Insumo de inventario</label>
+        <select name="id_item" class="form-select mb-2" required>
+            {% for i in items %}<option value="{{ i.id_item }}">{{ i.nombre_item }} — stock {{ i.stock_actual }} {{ i.unidad_medida or '' }}</option>{% endfor %}
+        </select>
+        <label class="form-label fw-bold">Cantidad usada</label><input type="number" step="0.01" min="0.01" name="cantidad" class="form-control mb-2" required>
+        <div class="row">
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Máquina (si aplica)</label>
+                <select name="id_maquinaria" class="form-select"><option value="">—</option>{% for m in maquinas %}<option value="{{ m.id_maquinaria }}">{{ m.codigo }} - {{ m.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Responsable</label>
+                <select name="id_responsable" class="form-select"><option value="">—</option>{% for p in personal %}<option value="{{ p.id_empleado }}">{{ p.nombre }}</option>{% endfor %}</select></div>
+        </div>
+        <label class="form-label fw-bold">Observación</label><input type="text" name="observacion" class="form-control" placeholder="Ej: frente 2, turno noche">
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-crear fw-bold" {{ 'disabled' if not items }}>Guardar</button></div></form>
+</div></div></div>
+{% endblock %}

@@ -1,8 +1,29 @@
 {% extends "base.html" %}
 {% block content %}
-<h2 class="fw-bold mb-4"><i class="bi bi-shield-check me-2 text-info"></i>Bitácora de Auditoría y Logs</h2>
-<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>#</th><th>Usuario</th><th>Acción Registrada</th><th>Fecha / Hora</th></tr></thead><tbody>
-{% for l in logs %}<tr><td>{{ l.id_log }}</td><td><strong>{{ l.username or 'Sistema' }}</strong></td><td>{{ l.accion }}</td><td>{{ l.fecha_hora }}</td></tr>
-{% else %}<tr><td colspan="4" class="text-center py-4 text-muted">No hay eventos registrados en la auditoría.</td></tr>{% endfor %}
-</tbody></table></div></div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-primary"></i>Auditoría y logs</h2>
+    <a href="{{ url_for('verificacion_integridad') }}" class="btn btn-crear fw-bold"><i class="bi bi-clipboard-check me-1"></i> Verificar integridad de datos</a>
+</div>
+<p class="small text-muted">Cada inicio de sesión y cada registro, edición o error queda anotado con usuario, módulo, fecha y resultado.</p>
+
+<form method="GET" class="card border-0 shadow-sm p-3 mb-3 row g-2 flex-row align-items-end mx-0 small">
+    <div class="col-md-2"><label class="form-label fw-bold">Usuario</label><select name="usuario" class="form-select form-select-sm"><option value="">Todos</option>
+        {% for u in usuarios %}<option {{ 'selected' if f.usuario == u }}>{{ u }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label fw-bold">Módulo</label><select name="modulo" class="form-select form-select-sm"><option value="">Todos</option>
+        {% for m in modulos %}<option {{ 'selected' if f.modulo == m }}>{{ m }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label fw-bold">Resultado</label><select name="resultado" class="form-select form-select-sm"><option value="">Todos</option>
+        {% for r in ['ok', 'error', 'info'] %}<option {{ 'selected' if f.resultado == r }}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label fw-bold">Desde</label><input type="date" name="desde" value="{{ f.desde }}" class="form-control form-control-sm"></div>
+    <div class="col-md-2"><label class="form-label fw-bold">Hasta</label><input type="date" name="hasta" value="{{ f.hasta }}" class="form-control form-control-sm"></div>
+    <div class="col-md-2"><button class="btn btn-secondary btn-sm w-100">Filtrar</button></div>
+</form>
+
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>#</th><th>Fecha / hora</th><th>Usuario</th><th>Módulo</th><th>Acción</th><th>Resultado</th><th>IP</th></tr></thead><tbody>
+{% for l in logs %}<tr><td>{{ l.id_log }}</td><td class="text-nowrap">{{ l.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td><td><strong>{{ l.username or 'Sistema' }}</strong></td>
+    <td>{{ l.modulo or '' }}</td><td>{{ l.accion }}</td>
+    <td>{% if l.resultado == 'ok' %}<span class="badge bg-success">ok</span>{% elif l.resultado == 'error' %}<span class="badge bg-danger">error</span>{% else %}<span class="badge bg-secondary">{{ l.resultado or 'info' }}</span>{% endif %}</td>
+    <td class="text-muted">{{ l.ip or '' }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-center py-4 text-muted">No hay eventos con ese filtro.</td></tr>{% endfor %}
+</tbody></table></div></div></div>
 {% endblock %}

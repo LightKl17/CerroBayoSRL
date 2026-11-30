@@ -1,108 +1,58 @@
 {% extends "base.html" %}
-
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold"><i class="bi bi-building-gear me-2 text-primary"></i>Planta de Procesamiento</h2>
-    <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalPlanta">
-        <i class="bi bi-plus-circle me-1"></i> Reporte Diario de Planta
-    </button>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-building-gear me-2 text-primary"></i>Planta de procesamiento: leyes por tonelada</h2>
+    {% if puede('planta_procesamiento', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalPlanta" {{ 'disabled' if not lotes }}><i class="bi bi-plus-circle me-1"></i> Reporte de planta</button>
+    {% endif %}
 </div>
+<p class="small text-muted">La ley indica cuánto metal trae cada tonelada (Cu y Zn en %, Au en g/t, Ag en oz/t).
+   El contenido metálico = toneladas × ley.</p>
 
-<div class="card border-0 shadow-sm">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Mineral Procesado (TM)</th>
-                        <th>Leyes Reportadas (Cu / Au / Ag / Zn)</th>
-                        <th>Concentrado Producido (TM)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if plantas %}
-                        {% for p in plantas %}
-                        <tr>
-                            <td><strong>{{ p.fecha }}</strong></td>
-                            <td><strong class="text-dark">{{ p.toneladas_procesadas }} TM</strong></td>
-                            <td>
-                                {% if p.ley_cobre and p.ley_cobre > 0 %}<span class="badge bg-warning text-dark me-1">Cu: {{ p.ley_cobre }}%</span>{% endif %}
-                                {% if p.ley_oro and p.ley_oro > 0 %}<span class="badge bg-warning text-dark me-1">Au: {{ p.ley_oro }} g/t</span>{% endif %}
-                                {% if p.ley_plata and p.ley_plata > 0 %}<span class="badge bg-secondary me-1">Ag: {{ p.ley_plata }} oz/t</span>{% endif %}
-                                {% if p.ley_zinc and p.ley_zinc > 0 %}<span class="badge bg-info text-dark me-1">Zn: {{ p.ley_zinc }}%</span>{% endif %}
-                                {% if not p.ley_cobre and not p.ley_oro and not p.ley_plata and not p.ley_zinc %}
-                                    <span class="badge bg-light text-muted border">Sin Leyes</span>
-                                {% endif %}
-                            </td>
-                            <td><strong class="text-success fs-6">{{ p.concentrado_producido }} TM</strong></td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="4" class="text-center py-4 text-muted">No hay registros de procesamiento. Haz clic en "Reporte Diario de Planta".</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>Fecha</th><th>Lote</th><th class="text-end">TM</th><th>Ley por tonelada</th><th>Contenido metálico</th><th class="text-end">Concentrado</th></tr></thead>
+    <tbody>
+    {% for p in plantas %}
+    <tr><td><strong>{{ p.fecha.strftime('%d/%m/%Y') }}</strong></td>
+        <td>{{ p.lote_origen or 'Sin lote' }}<small class="d-block text-muted">{{ p.planta_concentradora or '' }}</small></td>
+        <td class="text-end fw-bold">{{ p.toneladas_procesadas }}</td>
+        <td>{% if p.ley_cobre %}<span class="badge bg-warning me-1">Cu {{ p.ley_cobre|float }}%</span>{% endif %}
+            {% if p.ley_oro %}<span class="badge bg-warning me-1">Au {{ p.ley_oro|float }} g/t</span>{% endif %}
+            {% if p.ley_plata %}<span class="badge bg-secondary me-1">Ag {{ p.ley_plata|float }} oz/t</span>{% endif %}
+            {% if p.ley_zinc %}<span class="badge bg-info me-1">Zn {{ p.ley_zinc|float }}%</span>{% endif %}</td>
+        <td>{% if p.ley_cobre %}Cu {{ p.cu_tm }} TM · {% endif %}{% if p.ley_oro %}Au {{ p.au_g }} g · {% endif %}{% if p.ley_plata %}Ag {{ p.ag_oz }} oz · {% endif %}{% if p.ley_zinc %}Zn {{ p.zn_tm }} TM{% endif %}</td>
+        <td class="text-end">{{ p.concentrado_producido }} TM{% if p.ratio %}<small class="d-block text-muted">{{ p.ratio }}% de lo tratado</small>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="text-center py-4 text-muted">No hay reportes de planta.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="modal fade" id="modalPlanta" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Reporte de planta</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <label class="form-label fw-bold">Lote procesado</label>
+        <select name="id_procesamiento" id="selLote" class="form-select mb-3" required>
+            {% for l in lotes %}<option value="{{ l.id_procesamiento }}" data-tm="{{ l.tm_procesadas }}">{{ l.fecha.strftime('%d/%m/%Y') }} · {{ l.lote_origen }} · {{ l.planta_concentradora }} ({{ l.tm_procesadas }} TM)</option>{% endfor %}
+        </select>
+        <div class="row">
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Toneladas tratadas</label><input type="number" step="0.01" min="0" name="toneladas_procesadas" id="tonLote" class="form-control"></div>
         </div>
-    </div>
-</div>
-
-<!-- MODAL REGISTRO DE PLANTA MULTI-MINERAL -->
-<div class="modal fade" id="modalPlanta" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title fw-bold"><i class="bi bi-building-gear me-2"></i>Reporte Diario de Planta de Beneficio</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form method="POST">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Fecha del Reporte</label>
-                            <input type="date" name="fecha" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Mineral Tratado / Procesado (TM)</label>
-                            <input type="number" step="0.01" name="toneladas_procesadas" class="form-control" placeholder="Ej: 500.00" required>
-                        </div>
-                    </div>
-
-                    <div class="card bg-light border-0 p-3 mb-3">
-                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-gem me-1"></i>Leyes de Mineral (Ingresa solo las que apliquen):</h6>
-                        <div class="row">
-                            <div class="col-md-3 mb-2">
-                                <label class="form-label fw-bold small text-muted">Cobre - Cu (%)</label>
-                                <input type="number" step="0.01" name="ley_cobre" class="form-control" placeholder="0.00">
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <label class="form-label fw-bold small text-muted">Oro - Au (g/t)</label>
-                                <input type="number" step="0.01" name="ley_oro" class="form-control" placeholder="0.00">
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <label class="form-label fw-bold small text-muted">Plata - Ag (oz/t)</label>
-                                <input type="number" step="0.01" name="ley_plata" class="form-control" placeholder="0.00">
-                            </div>
-                            <div class="col-md-3 mb-2">
-                                <label class="form-label fw-bold small text-muted">Zinc - Zn (%)</label>
-                                <input type="number" step="0.01" name="ley_zinc" class="form-control" placeholder="0.00">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Concentrado Producido Obtencion (TM)</label>
-                        <input type="number" step="0.01" name="concentrado_producido" class="form-control" placeholder="Ej: 42.50" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary fw-bold">Guardar Reporte</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+        <div class="card bg-light border-0 p-3 mb-3"><h6 class="fw-bold mb-2"><i class="bi bi-gem me-1"></i>Ley por tonelada (llena solo las que apliquen)</h6>
+            <div class="row">
+                <div class="col-md-3"><label class="form-label small fw-bold">Cobre Cu (%)</label><input type="number" step="0.0001" min="0" name="ley_cobre" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Oro Au (g/t)</label><input type="number" step="0.0001" min="0" name="ley_oro" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Plata Ag (oz/t)</label><input type="number" step="0.0001" min="0" name="ley_plata" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Zinc Zn (%)</label><input type="number" step="0.0001" min="0" name="ley_zinc" class="form-control" placeholder="0.00"></div>
+            </div></div>
+        <label class="form-label fw-bold">Concentrado producido (TM)</label><input type="number" step="0.01" min="0" name="concentrado_producido" class="form-control" required>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () { var s = document.getElementById('selLote'); if (!s) return;
+    function f() { document.getElementById('tonLote').value = s.selectedOptions[0] ? s.selectedOptions[0].dataset.tm : ''; }
+    s.addEventListener('change', f); f(); })();
+</script>
 {% endblock %}

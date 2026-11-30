@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% macro soles(v) %}S/ {{ "{:,.2f}".format((v or 0)|float) }}{% endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h2 class="fw-bold mb-0"><i class="bi bi-wallet2 me-2 text-primary"></i>Gastos de operación (ECB)</h2>
+    <div class="d-flex gap-2">
+        <form method="GET" class="d-flex gap-2">
+            <select name="periodo" class="form-select" onchange="this.form.submit()">
+                <option value="todos" {{ 'selected' if periodo == 'todos' }}>Todos los meses</option>
+                {% for p in periodos %}<option value="{{ p }}" {{ 'selected' if p == periodo }}>{{ p }}</option>{% endfor %}
+            </select>
+        </form>
+        {% if puede('gastos', 'puede_crear') %}
+        <button class="btn btn-crear fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#modalGasto">
+            <i class="bi bi-plus-circle me-1"></i> Registrar gasto
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-gastos">Gastos por categoría</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-presupuesto">Presupuesto</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-adelantos">Adelantos recibidos</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-fotos">Fotos del cuaderno <span class="badge bg-secondary">{{ respaldos|length }}</span></button></li>
+</ul>
+
+<div class="tab-content">
+<!-- ============================ GASTOS ============================ -->
+<div class="tab-pane fade show active" id="tab-gastos">
+    <div class="row g-3 mb-3">
+        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi">
+            <small class="text-muted text-uppercase fw-bold">Gastado ({{ 'todo' if periodo == 'todos' else periodo }})</small>
+            <h3 class="fw-bold mb-0">{{ soles(total) }}</h3></div></div>
+        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi oro">
+            <small class="text-muted text-uppercase fw-bold">Presupuesto</small>
+            <h3 class="fw-bold mb-0">{{ soles(total_presupuesto) }}</h3></div></div>
+        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi plata">
+            <small class="text-muted text-uppercase fw-bold">Saldo del presupuesto</small>
+            <h3 class="fw-bold mb-0 {{ 'text-danger' if total_presupuesto - total < 0 }}">
+                {% if total_presupuesto > 0 %}{{ soles(total_presupuesto - total) }}{% else %}<span class="fs-6 text-muted">Sin presupuesto</span>{% endif %}
+            </h3></div></div>
+        <div class="col-md-3"><a class="text-decoration-none text-dark" href="?periodo={{ periodo }}&verificar=1">
+            <div class="card shadow-sm border-0 p-3 kpi">
+            <small class="text-muted text-uppercase fw-bold">Por verificar</small>
+            <h3 class="fw-bold mb-0">{{ n_verificar }} <small class="fs-6 text-muted">registros</small></h3></div></a></div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        {% for c in resumen %}
+        {% set pct = (c.ejecutado / c.presupuesto * 100) if c.presupuesto > 0 else 0 %}
+        <div class="col-6 col-lg-4 col-xl-3">
+            <a href="?periodo={{ periodo }}&categoria={{ c.id_categoria }}" class="text-decoration-none text-dark">
+            <div class="card shadow-sm h-100 p-2 {{ 'border border-2 border-warning' if id_cat == c.id_categoria else 'border-0' }}">
+                <div class="d-flex justify-content-between"><strong class="small">{{ c.nombre }}</strong><span class="badge bg-secondary">{{ c.registros }}</span></div>
+                <div class="fw-bold">{{ soles(c.ejecutado) }}</div>
+                {% if c.presupuesto > 0 %}
+                <div class="progress mt-1" style="height: 6px;"><div class="progress-bar {{ 'bg-cobre' if pct > 100 else 'bg-oro' }}" style="width: {{ [pct, 100]|min }}%"></div></div>
+                <small class="text-muted">{{ "%.0f"|format(pct) }}% de {{ soles(c.presupuesto) }}</small>
+                {% else %}<small class="text-muted">Sin presupuesto</small>{% endif %}
+            </div></a>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if id_cat or solo_verificar %}
+    <div class="alert alert-light border py-2">Filtro activo{% if solo_verificar %}: <strong>por verificar</strong>{% endif %}.
+        <a href="?periodo={{ periodo }}">Quitar filtro</a></div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0"><div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-dark"><tr>
+                <th>Fecha</th><th>Categoría</th><th>Concepto</th><th>Comprobante</th>
+                <th class="text-end">Monto</th><th>Estado</th><th>Foto</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for g in gastos %}
+            <tr>
+                <td class="text-nowrap">{{ g.fecha.strftime('%d/%m/%Y') }}</td>
+                <td><span class="badge bg-warning">{{ g.categoria }}</span>{% if g.subcategoria %}<small class="d-block text-muted">{{ g.subcategoria }}</small>{% endif %}</td>
+                <td><strong>{{ g.concepto }}</strong>{% if g.proveedor %}<small class="d-block text-muted">{{ g.proveedor }}</small>{% endif %}
+                    {% if g.empleado %}<small class="d-block"><i class="bi bi-person"></i> {{ g.empleado }}</small>{% endif %}
+                    {% if g.origen != 'manual' %}<small class="d-block"><i class="bi bi-link-45deg"></i> Viene de {{ g.origen }}</small>{% endif %}</td>
+                <td>{{ g.tipo_comprobante or '—' }}{% if g.numero_comprobante %}<small class="d-block"><code>{{ g.numero_comprobante }}</code></small>{% endif %}</td>
+                <td class="text-end fw-bold text-nowrap">{{ soles(g.monto) }}</td>
+                <td>{% if g.por_verificar %}<span class="badge bg-danger" title="{{ g.observacion or '' }}">Por verificar</span>
+                    {% if g.observacion %}<small class="d-block text-muted" style="max-width: 220px;">{{ g.observacion }}</small>{% endif %}
+                    {% else %}<span class="badge bg-success">OK</span>{% endif %}</td>
+                <td>{% if g.foto %}<a href="{{ url_for('control.ver_respaldo', id_respaldo=g.foto) }}" target="_blank"><i class="bi bi-image fs-5"></i></a>{% endif %}</td>
+                <td class="text-nowrap">
+                    {% if g.origen == 'manual' %}
+                    {% if puede('gastos', 'puede_editar') %}
+                    <button class="btn btn-editar btn-sm" title="Editar" data-bs-toggle="modal" data-bs-target="#modalEditar"
+                        data-id="{{ g.id_gasto }}" data-fecha="{{ g.fecha }}" data-categoria="{{ g.id_categoria }}"
+                        data-subcategoria="{{ g.subcategoria or '' }}" data-concepto="{{ g.concepto }}" data-monto="{{ g.monto }}"
+                        data-proveedor="{{ g.proveedor or '' }}" data-tipo="{{ g.tipo_comprobante or '' }}"
+                        data-numero="{{ g.numero_comprobante or '' }}" data-verificar="{{ 1 if g.por_verificar else 0 }}"
+                        data-observacion="{{ g.observacion or '' }}" data-empleado="{{ g.id_empleado or '' }}"><i class="bi bi-pencil"></i></button>
+                    {% endif %}
+                    {% if puede('gastos', 'puede_eliminar') %}
+                    <form method="POST" action="{{ url_for('control.eliminar_gasto') }}" class="d-inline" onsubmit="return confirm('¿Eliminar este gasto?');">
+                        <input type="hidden" name="id_gasto" value="{{ g.id_gasto }}">
+                        <button class="btn btn-eliminar btn-sm" title="Eliminar"><i class="bi bi-trash"></i></button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center py-4 text-muted">No hay gastos para este filtro.</td></tr>
+            {% endfor %}
+            </tbody>
+            {% if gastos %}
+            <tfoot><tr class="table-light"><td colspan="4" class="text-end fw-bold">Total mostrado</td>
+                <td class="text-end fw-bold">{{ soles(gastos|sum(attribute='monto')) }}</td><td colspan="3"></td></tr></tfoot>
+            {% endif %}
+        </table>
+        </div></div>
+    </div>
+</div>
+
+<!-- ============================ PRESUPUESTO ============================ -->
+<div class="tab-pane fade" id="tab-presupuesto">
+    <div class="card border-0 shadow-sm p-4">
+        <h5 class="fw-bold">Presupuesto para operaciones por mes</h5>
+        <p class="text-muted small">Define cuánto se puede gastar en cada categoría. El avance se ve en la pestaña de gastos y en el panel principal.</p>
+        {% if puede('gastos', 'puede_editar') %}
+        <form method="POST" action="{{ url_for('control.guardar_presupuesto') }}">
+            <div class="row mb-3"><div class="col-md-4">
+                <label class="form-label fw-bold">Mes</label>
+                <input type="month" name="periodo" class="form-control" value="{{ periodo if periodo != 'todos' else periodos[0] }}" required>
+            </div></div>
+            <div class="row g-3">
+                {% for c in resumen %}
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold">{{ c.nombre }}</label>
+                    <div class="input-group"><span class="input-group-text">S/</span>
+                    <input type="number" step="0.01" min="0" name="monto_{{ c.id_categoria }}" class="form-control"
+                           value="{{ '%.2f'|format(c.presupuesto) if periodo != 'todos' and c.presupuesto > 0 else '' }}" placeholder="0.00"></div>
+                    <small class="text-muted">Gastado: {{ soles(c.ejecutado) }}</small>
+                </div>
+                {% endfor %}
+            </div>
+            <button class="btn btn-crear fw-bold mt-3">Guardar presupuesto</button>
+        </form>
+        {% else %}
+        <p class="mb-0">Solo la gerencia y el contador pueden definir el presupuesto.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ============================ ADELANTOS ============================ -->
+<div class="tab-pane fade" id="tab-adelantos">
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white fw-bold">Dinero recibido para la operación
+                    {% for t in total_adelantos %}<span class="badge bg-warning ms-2">{{ 'US$' if t.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(t.total|float) }}</span>{% endfor %}
+                </div>
+                <table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>Fecha</th><th>Entregado por</th><th>Destino</th><th class="text-end">Monto</th><th>Observación</th></tr></thead><tbody>
+                {% for a in adelantos %}
+                <tr><td>{{ a.fecha.strftime('%d/%m/%Y') }}</td><td><strong>{{ a.entregado_por }}</strong></td><td>{{ a.destino }}</td>
+                    <td class="text-end fw-bold">{{ 'US$' if a.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(a.monto|float) }}</td>
+                    <td class="text-muted">{{ a.medio or '' }} {{ a.observacion or '' }}</td></tr>
+                {% else %}<tr><td colspan="5" class="text-center text-muted py-3">Sin adelantos registrados.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            {% if puede('gastos', 'puede_crear') %}
+            <div class="card border-0 shadow-sm p-3">
+                <h6 class="fw-bold">Registrar adelanto</h6>
+                <form method="POST" action="{{ url_for('control.registrar_adelanto') }}">
+                    <input type="date" name="fecha" class="form-control mb-2" value="{{ hoy }}" required>
+                    <input type="text" name="entregado_por" class="form-control mb-2" placeholder="Entregado por (ej. Ever Sosa)" required>
+                    <input type="text" name="destino" class="form-control mb-2" value="ECB" placeholder="Destino">
+                    <div class="input-group mb-2">
+                        <select name="moneda" class="form-select" style="max-width: 110px;"><option value="PEN">S/</option><option value="USD">US$</option></select>
+                        <input type="number" step="0.01" min="0.01" name="monto" class="form-control" placeholder="Monto" required>
+                    </div>
+                    <input type="text" name="medio" class="form-control mb-2" placeholder="Medio (efectivo, transferencia…)">
+                    <input type="text" name="observacion" class="form-control mb-2" placeholder="Observación">
+                    <button class="btn btn-crear fw-bold w-100">Guardar adelanto</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ============================ FOTOS ============================ -->
+<div class="tab-pane fade" id="tab-fotos">
+    {% if puede('gastos', 'puede_crear') %}
+    <div class="card border-0 shadow-sm p-3 mb-3">
+        <form method="POST" action="{{ url_for('control.subir_respaldo') }}" enctype="multipart/form-data" class="row g-2 align-items-end">
+            <div class="col-md-4"><label class="form-label small fw-bold">Título</label><input type="text" name="titulo" class="form-control" placeholder="Ej: Cuaderno gastos, hoja 3" required></div>
+            <div class="col-md-4"><label class="form-label small fw-bold">Descripción</label><input type="text" name="descripcion" class="form-control" placeholder="Fechas que cubre"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold">Foto o PDF</label><input type="file" name="archivo" class="form-control" accept="image/*,.pdf" required></div>
+            <div class="col-md-1"><button class="btn btn-crear w-100"><i class="bi bi-upload"></i></button></div>
+        </form>
+    </div>
+    {% endif %}
+    <div class="row g-3">
+        {% for r in respaldos %}
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <a href="{{ url_for('control.ver_respaldo', id_respaldo=r.id_respaldo) }}" target="_blank">
+                    {% if r.archivo.lower().endswith('.pdf') or r.tipo_mime == 'application/pdf' %}<div class="foto-respaldo d-flex align-items-center justify-content-center bg-light"><i class="bi bi-file-earmark-pdf fs-1"></i></div>
+                    {% else %}<img src="{{ url_for('control.ver_respaldo', id_respaldo=r.id_respaldo) }}" class="foto-respaldo" alt="{{ r.titulo }}">{% endif %}
+                </a>
+                <div class="p-2 small"><strong>{{ r.titulo }}</strong>
+                    {% if r.concepto %}<span class="d-block text-muted">Gasto: {{ r.concepto }} ({{ r.fecha_gasto.strftime('%d/%m/%Y') }})</span>{% endif %}
+                    {% if r.descripcion %}<span class="d-block text-muted">{{ r.descripcion }}</span>{% endif %}</div>
+            </div>
+        </div>
+        {% else %}<p class="text-muted">Aún no hay fotos.</p>{% endfor %}
+    </div>
+</div>
+</div>
+
+<!-- Listas de sugerencias compartidas por los dos formularios de gasto -->
+<datalist id="subcategorias">
+    {% for s in ['Víveres', 'Abarrotes', 'Camioneta', 'Scoop', 'Generador', 'Explosivos', 'EPP', 'Materiales',
+                 'Perforación', 'Lubricantes', 'Reparaciones', 'Servicios', 'Trámites', 'Transporte de equipos',
+                 'Vehículos', 'Campamento', 'Herramientas', 'Varios'] %}<option value="{{ s }}">{% endfor %}
+</datalist>
+        <datalist id="listaProveedores">{% for p in proveedores %}<option value="{{ p.razon_social }}">{% endfor %}</datalist>
+
+<!-- MODAL NUEVO GASTO -->
+<div class="modal fade" id="modalGasto" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-wallet2 me-2"></i>Registrar gasto</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST" enctype="multipart/form-data">
+        <div class="modal-body">{% include '_form_gasto.html' %}
+            <div class="mb-2"><label class="form-label fw-bold">Foto del comprobante (opcional)</label>
+                <input type="file" name="foto" class="form-control" accept="image/*,.pdf"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-crear fw-bold">Guardar gasto</button></div>
+    </form>
+</div></div></div>
+
+<!-- MODAL EDITAR GASTO -->
+<div class="modal fade" id="modalEditar" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-secondary"><h5 class="modal-title fw-bold"><i class="bi bi-pencil me-2"></i>Editar gasto</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST" action="{{ url_for('control.editar_gasto') }}" enctype="multipart/form-data" id="formEditar">
+        <input type="hidden" name="id_gasto">
+        <div class="modal-body">{% include '_form_gasto.html' %}
+            <div class="mb-2"><label class="form-label fw-bold">Agregar foto del comprobante</label>
+                <input type="file" name="foto" class="form-control" accept="image/*,.pdf"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-editar fw-bold">Guardar cambios</button></div>
+    </form>
+</div></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('modalEditar').addEventListener('show.bs.modal', function (ev) {
+    var d = ev.relatedTarget.dataset, f = document.getElementById('formEditar');
+    f.id_gasto.value = d.id; f.fecha.value = d.fecha; f.id_categoria.value = d.categoria;
+    f.subcategoria.value = d.subcategoria; f.concepto.value = d.concepto; f.monto.value = d.monto;
+    f.proveedor.value = d.proveedor; f.tipo_comprobante.value = d.tipo; f.numero_comprobante.value = d.numero;
+    f.observacion.value = d.observacion; f.id_empleado.value = d.empleado; f.por_verificar.checked = d.verificar === '1';
+});
+</script>
+{% endblock %}

@@ -3,9 +3,11 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2 class="fw-bold"><i class="bi bi-journal-check me-2 text-primary"></i>Planilla de Sueldos y Nómina</h2>
+    {% if puede('planilla', 'puede_crear') %}
     <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalPlanilla">
         <i class="bi bi-calculator me-1"></i> Procesar Periodo
     </button>
+    {% endif %}
 </div>
 
 <!-- LISTA DE PERIODOS PROCESADOS -->
@@ -24,6 +26,32 @@
                 {% endfor %}
             </div>
         </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- VALIDACIÓN EMPLEADOS ↔ PLANILLA ↔ ASISTENCIA -->
+{% if validacion %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-bold"><i class="bi bi-check2-square me-1 text-primary"></i>Validación del periodo {{ validacion.periodo }}</div>
+    <div class="card-body small">
+        {% if validacion.inactivos %}
+        <div class="alert alert-danger py-2 mb-2"><strong>Error:</strong> en esta planilla hay personas que no existen o no están activas en Empleados:
+            {% for x in validacion.inactivos %}<span class="badge bg-danger ms-1">{{ x.empleado }}</span>{% endfor %}.
+            Vuelve a procesar el periodo para quitarlas.</div>
+        {% endif %}
+        {% if validacion.faltan %}
+        <div class="alert alert-warning py-2 mb-2"><strong>Faltan en planilla</strong> (empleados activos no incluidos):
+            {% for x in validacion.faltan %}<span class="badge bg-warning ms-1">{{ x.empleado }}</span>{% endfor %}.
+            Vuelve a procesar el periodo.</div>
+        {% endif %}
+        {% if validacion.sin_asistencia %}
+        <div class="alert alert-light border py-2 mb-2"><strong>Sin asistencia registrada</strong> en el periodo:
+            {% for x in validacion.sin_asistencia %}<span class="badge bg-secondary ms-1">{{ x.empleado }}</span>{% endfor %}</div>
+        {% endif %}
+        {% if not validacion.inactivos and not validacion.faltan and not validacion.sin_asistencia %}
+        <span class="text-success"><i class="bi bi-check-circle me-1"></i>Todos los empleados activos están en planilla y tienen asistencia.</span>
+        {% endif %}
     </div>
 </div>
 {% endif %}
@@ -58,6 +86,7 @@
                                 <span class="badge bg-info text-dark">
                                     {{ d.sistema_pension }} {{ '(' ~ d.afp_nombre ~ ')' if d.afp_nombre else '' }}
                                 </span>
+                                {% if d.con_seguro == false %}<span class="badge bg-danger d-block mt-1">Sin seguro</span>{% endif %}
                             </td>
                             <td>S/ {{ "%.2f"|format(d.sueldo_base) }}</td>
                             <td class="text-success">+ S/ {{ "%.2f"|format(d.bono_produccion or 0) }}</td>
@@ -89,10 +118,10 @@
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label fw-bold">Periodo (Año-Mes)</label>
-                        <input type="month" name="periodo" class="form-control" value="2026-08" required>
+                        <input type="month" name="periodo" class="form-control" value="{{ periodo_sugerido }}" required>
                     </div>
                     <p class="text-muted small">
-                        <i class="bi bi-info-circle me-1"></i> El sistema llamará al procedimiento almacenado <code>sp_generar_detalle_planilla</code> de Neon Cloud para calcular automáticamente las horas marcadas, bonificaciones y deducciones de ley.
+                        <i class="bi bi-info-circle me-1"></i> El sistema llamará al procedimiento almacenado <code>sp_generar_detalle_planilla</code> para calcular las horas marcadas y las deducciones de ley. Solo entran los empleados activos; a quienes no tienen seguro no se les descuenta AFP/ONP ni se calcula EsSalud.
                     </p>
                 </div>
                 <div class="modal-footer">

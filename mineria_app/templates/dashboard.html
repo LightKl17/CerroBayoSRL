@@ -1,54 +1,55 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold">Panel Principal</h2>
-    <span class="badge bg-dark fs-6">Rol: {{ rol | upper }}</span>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0">Panel principal</h2>
+    <span class="badge bg-dark fs-6">Rol: {{ rol | replace('_', ' ') | upper }}</span>
 </div>
 
-<!-- TARJETAS DE MÉTRICAS (KPIs) -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-primary text-white p-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h6 class="text-white-50 text-uppercase fw-bold mb-1">Producción Total</h6>
-                    <h3 class="fw-bold mb-0">{{ total_prod }} TM</h3>
-                </div>
-                <i class="bi bi-box-seam fs-1 text-white-50"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm bg-success text-white p-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h6 class="text-white-50 text-uppercase fw-bold mb-1">Ventas Acumuladas</h6>
-                    <h3 class="fw-bold mb-0">S/ {{ "%.2f"|format(total_ventas) }}</h3>
-                </div>
-                <i class="bi bi-currency-dollar fs-1 text-white-50"></i>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-4">
-        <div class="card border-0 shadow-sm text-dark p-3" style="background: linear-gradient(135deg, #f0d478 0%, #d4af37 60%, #a3811f 100%);">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h6 class="text-dark-50 text-uppercase fw-bold mb-1">Personal Activo</h6>
-                    <h3 class="fw-bold mb-0">{{ total_emp }} Empleados</h3>
-                </div>
-                <i class="bi bi-people fs-1 text-dark-50"></i>
-            </div>
-        </div>
-    </div>
+<div class="row g-3 mb-3">
+    {% if puede('produccion') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Producción total</small><h4 class="fw-bold mb-0">{{ "{:,.2f}".format(total_prod|float) }} TM</h4></div></div>{% endif %}
+    {% if puede('ventas') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Ventas acumuladas</small><h4 class="fw-bold mb-0">{{ total_ventas|soles }}</h4></div></div>{% endif %}
+    {% if puede('empleados') or puede('asistencia') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Personal activo</small><h4 class="fw-bold mb-0">{{ total_emp }}</h4></div></div>{% endif %}
+    {% if puede('gastos') %}<div class="col-md-6 col-xl-4"><a href="/gastos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Gastos del mes ({{ periodo }})</small><h4 class="fw-bold mb-0">{{ gastos_mes|soles }}</h4>
+        {% if presupuesto_mes > 0 %}<small class="text-muted">de {{ presupuesto_mes|soles }} presupuestado</small>{% endif %}</div></a></div>{% endif %}
+    {% if puede('inventario') %}<div class="col-md-6 col-xl-4"><a href="/inventario" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Costo de inventario</small><h4 class="fw-bold mb-0">{{ valor_inventario|soles }}</h4></div></a></div>{% endif %}
+    {% if puede('costos') %}<div class="col-md-6 col-xl-4"><a href="/costos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Costo operativo total</small><h4 class="fw-bold mb-0">{{ costo_total|soles }}</h4></div></a></div>{% endif %}
 </div>
 
-<div class="card border-0 shadow-sm p-4">
-    <h5><i class="bi bi-info-circle text-primary me-2"></i>Estado del Sistema</h5>
-    <p class="text-muted mb-0">
-        Bienvenido/a, <strong>{{ usuario }}</strong>. Estás conectado correctamente a la base de datos PostgreSQL en Neon Cloud. Navega por el menú de la izquierda para gestionar las operaciones.
-    </p>
+<div class="row g-3">
+    {% if puede('gastos') %}
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold">Gastos de {{ periodo }} por categoría</h6>
+            {% set maximo = (gastos_categoria|map(attribute='total')|max) if gastos_categoria else 0 %}
+            {% for g in gastos_categoria %}
+            <div class="d-flex align-items-center mb-1 small">
+                <div style="width: 230px;" class="text-truncate">{{ g.nombre }}</div>
+                <div class="flex-grow-1 mx-2"><div class="progress" style="height: 14px;">
+                    <div class="progress-bar bg-cobre" style="width: {{ (g.total / maximo * 100) if maximo > 0 else 0 }}%"></div></div></div>
+                <div style="width: 110px;" class="text-end fw-bold">{{ g.total|soles }}</div>
+            </div>
+            {% endfor %}
+            {% if adelantos %}<p class="small text-muted mt-2 mb-0">Adelantos recibidos:
+                {% for a in adelantos %}<strong>{{ 'US$' if a.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(a.total|float) }}</strong>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+    {% if puede('gastos') or puede('guias_remision') or puede('facturacion') or puede('inventario') or puede('mantenimiento') or puede('auditoria') %}
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <h6 class="fw-bold">Alertas</h6>
+            <ul class="list-unstyled small mb-0">
+                {% if puede('gastos') %}<li class="mb-2"><i class="bi bi-exclamation-circle text-primary me-1"></i><a href="/gastos?periodo=todos&verificar=1">{{ por_verificar }} gasto(s) por verificar</a></li>{% endif %}
+                {% if puede('guias_remision') %}<li class="mb-2"><i class="bi bi-file-earmark-text text-primary me-1"></i><a href="/guias_remision">{{ ventas_sin_guia }} venta(s) sin guía de remisión</a></li>{% endif %}
+                {% if puede('facturacion') %}<li class="mb-2"><i class="bi bi-receipt text-primary me-1"></i><a href="/facturacion">{{ ventas_sin_factura }} venta(s) sin factura</a></li>{% endif %}
+                {% if puede('inventario') %}<li class="mb-2"><i class="bi bi-box-seam text-primary me-1"></i><a href="/inventario">{{ stock_bajo }} insumo(s) bajo el stock mínimo</a></li>{% endif %}
+                {% if puede('mantenimiento') %}<li class="mb-1"><i class="bi bi-tools text-primary me-1"></i><a href="/mantenimiento">{{ en_mantenimiento|length }} equipo(s) en mantenimiento</a>
+                    {% for e in en_mantenimiento %}<span class="badge bg-warning ms-1">{{ e.codigo }}</span>{% endfor %}</li>{% endif %}
+                {% if puede('auditoria') %}<li class="mb-1"><i class="bi bi-clipboard-check text-primary me-1"></i><a href="/auditoria/verificacion">Verificar integridad de datos</a></li>{% endif %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

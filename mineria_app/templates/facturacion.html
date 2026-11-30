@@ -1,9 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-4"><h2 class="fw-bold"><i class="bi bi-receipt me-2 text-success"></i>Facturación y Ventas</h2><button class="btn btn-success fw-bold" data-bs-toggle="modal" data-bs-target="#m"><i class="bi bi-plus-circle me-1"></i>Emitir Factura</button></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>N° Factura</th><th>Cliente / RUC</th><th>Fecha</th><th>Total (S/)</th></tr></thead><tbody>
-{% for f in facturas %}<tr><td><strong>{{ f.numero_factura }}</strong></td><td>{{ f.cliente }}<small class="d-block text-muted">RUC: {{ f.ruc }}</small></td><td>{{ f.fecha }}</td><td><strong class="text-success">S/ {{ "%.2f"|format(f.monto_total) }}</strong></td></tr>
-{% else %}<tr><td colspan="4" class="text-center py-4 text-muted">No hay facturas emitidas.</td></tr>{% endfor %}
-</tbody></table></div></div>
-<div class="modal fade" id="m" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-success text-white"><h5 class="modal-title fw-bold">Nueva Factura</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><form method="POST"><div class="modal-body"><input type="text" name="numero_factura" class="form-control mb-3" placeholder="F001-000001" required><input type="text" name="cliente" class="form-control mb-3" placeholder="Cliente" required><input type="text" name="ruc" class="form-control mb-3" placeholder="RUC" required><input type="date" name="fecha" class="form-control mb-3" required><input type="number" step="0.01" name="monto_total" class="form-control mb-3" placeholder="Monto Total S/" required></div><div class="modal-footer"><button type="submit" class="btn btn-success fw-bold">Emitir Factura</button></div></form></div></div></div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-receipt me-2 text-primary"></i>Facturación de ventas</h2>
+    {% if puede('facturacion', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalFactura" {{ 'disabled' if not pendientes }}>
+        <i class="bi bi-plus-circle me-1"></i>Emitir factura</button>
+    {% endif %}
+</div>
+<p class="small text-muted">La factura se emite desde una venta: cliente, RUC y monto se toman de la venta. {{ pendientes|length }} venta(s) sin facturar.</p>
+
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>N° Factura</th><th>Fecha</th><th>Cliente / RUC</th><th>Venta</th><th>Guía</th><th class="text-end">Total</th></tr></thead>
+    <tbody>
+    {% for f in facturas %}
+    <tr><td><strong>{{ f.numero_factura }}</strong></td><td>{{ f.fecha.strftime('%d/%m/%Y') }}</td>
+        <td>{{ f.cliente }}<small class="d-block text-muted">RUC: {{ f.ruc }}</small></td>
+        <td>{% if f.id_venta %}#{{ f.id_venta }} · {{ f.mineral }} · {{ f.toneladas }} TM{% else %}<span class="badge bg-secondary">Sin venta (registro antiguo)</span>{% endif %}</td>
+        <td>{{ f.numero_guia or '—' }}</td>
+        <td class="text-end fw-bold">{{ f.monto_total|soles }}</td></tr>
+    {% else %}<tr><td colspan="6" class="text-center py-4 text-muted">No hay facturas emitidas.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="modal fade" id="modalFactura" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Nueva factura</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <label class="form-label fw-bold">Venta a facturar</label>
+        <select name="id_venta" id="facVenta" class="form-select mb-3" required>
+            {% for v in pendientes %}<option value="{{ v.id_venta }}" data-cliente="{{ v.cliente }}" data-ruc="{{ v.ruc_cliente or '' }}"
+                data-total="{{ '%.2f'|format(v.total) }}" {{ 'selected' if sel == v.id_venta }}>
+                #{{ v.id_venta }} · {{ v.fecha.strftime('%d/%m/%Y') }} · {{ v.cliente }} · {{ v.total|soles }}</option>{% endfor %}
+        </select>
+        <div class="row">
+            <div class="col-7 mb-3"><label class="form-label fw-bold">Cliente</label><input type="text" id="facCliente" class="form-control" readonly></div>
+            <div class="col-5 mb-3"><label class="form-label fw-bold">RUC</label><input type="text" name="ruc" id="facRuc" class="form-control" maxlength="11" pattern="(10|15|16|17|20)[0-9]{9}" required></div>
+        </div>
+        <div class="row">
+            <div class="col-6 mb-3"><label class="form-label fw-bold">N° de factura</label><input type="text" name="numero_factura" class="form-control" placeholder="F001-000001" required></div>
+            <div class="col-6 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+        </div>
+        <label class="form-label fw-bold">Monto total (de la venta)</label><input type="text" id="facTotal" class="form-control" readonly>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Emitir factura</button></div></form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+    var s = document.getElementById('facVenta'); if (!s) return;
+    function llenar() { var d = s.selectedOptions[0] ? s.selectedOptions[0].dataset : {};
+        document.getElementById('facCliente').value = d.cliente || ''; document.getElementById('facRuc').value = d.ruc || '';
+        document.getElementById('facTotal').value = d.total ? 'S/ ' + d.total : ''; }
+    s.addEventListener('change', llenar); llenar();
+    {% if sel %}new bootstrap.Modal(document.getElementById('modalFactura')).show();{% endif %}
+})();
+</script>
 {% endblock %}

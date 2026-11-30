@@ -1,119 +1,98 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold"><i class="bi bi-cart-check me-2 text-primary"></i>Compras y Registro de Insumos</h2>
-    <button class="btn btn-primary fw-bold" data-bs-toggle="modal" data-bs-target="#modalCompra">
-        <i class="bi bi-plus-circle me-1"></i> Registrar Nueva Compra
-    </button>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-cart-check me-2 text-primary"></i>Compras e insumos</h2>
+    {% if puede('compras', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-plus-circle me-1"></i> Registrar compra</button>
+    {% endif %}
 </div>
+<p class="small text-muted">Cada compra suma stock en Inventario (con su costo) y se anota en Gastos con su categoría. Así también se registran los insumos del comedor.</p>
 
-<!-- TABLA DE HISTORIAL DE COMPRAS -->
-<div class="card border-0 shadow-sm">
-    <div class="card-header bg-white py-3">
-        <h5 class="card-title fw-bold mb-0">Historial de Adquisiciones y Gastos de Operación</h5>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Proveedor / RUC</th>
-                        <th>Categoría</th>
-                        <th>Descripción del Insumo</th>
-                        <th>Cantidad</th>
-                        <th>Precio Unit.</th>
-                        <th>Total Gastado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% if compras %}
-                        {% for c in compras %}
-                        <tr>
-                            <td><strong>{{ c.fecha }}</strong></td>
-                            <td>
-                                <strong>{{ c.proveedor }}</strong>
-                                <small class="d-block text-muted">RUC: {{ c.ruc or 'S/N' }}</small>
-                            </td>
-                            <td><span class="badge bg-info text-dark text-uppercase">{{ c.categoria }}</span></td>
-                            <td>{{ c.descripcion }}</td>
-                            <td><strong>{{ c.cantidad }}</strong></td>
-                            <td>S/ {{ "%.2f"|format(c.precio_unitario) }}</td>
-                            <td><strong class="text-danger fs-6">S/ {{ "%.2f"|format(c.total) }}</strong></td>
-                        </tr>
-                        {% endfor %}
-                    {% else %}
-                        <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">No hay compras registradas en el sistema. Haz clic en "Registrar Nueva Compra".</td>
-                        </tr>
-                    {% endif %}
-                </tbody>
-            </table>
+<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>Fecha</th><th>Proveedor / RUC</th><th>Categoría</th><th>Descripción</th><th>Inventario</th>
+        <th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th>Comprobante</th></tr></thead>
+    <tbody>
+    {% for c in compras %}
+    <tr>
+        <td class="text-nowrap"><strong>{{ c.fecha.strftime('%d/%m/%Y') }}</strong></td>
+        <td><strong>{{ c.proveedor }}</strong><small class="d-block text-muted">RUC: {{ c.ruc or 'S/N' }}</small></td>
+        <td><span class="badge bg-warning">{{ c.categoria }}</span>{% if c.subcategoria %}<small class="d-block text-muted">{{ c.subcategoria }}</small>{% endif %}</td>
+        <td>{{ c.descripcion }}</td>
+        <td>{% if c.id_item %}{% if puede('inventario') %}<a href="{{ url_for('modulo_inventario', item=c.id_item) }}"><code>{{ c.codigo_item }}</code></a>{% else %}<code>{{ c.codigo_item }}</code>{% endif %}
+            <small class="d-block text-muted">{{ c.nombre_item }}</small>{% else %}<span class="text-muted">No ingresa</span>{% endif %}</td>
+        <td class="text-end">{{ c.cantidad }} {{ c.unidad_medida or c.unidad_item or '' }}</td>
+        <td class="text-end">{{ c.precio_unitario|soles }}</td>
+        <td class="text-end fw-bold">{{ c.total|soles }}{% if c.en_gastos %}<small class="d-block text-muted"><i class="bi bi-link-45deg"></i>en Gastos</small>{% endif %}</td>
+        <td>{{ c.tipo_comprobante or '' }} {{ c.numero_comprobante or '' }}</td>
+    </tr>
+    {% else %}<tr><td colspan="9" class="text-center py-4 text-muted">No hay compras registradas.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="modal fade" id="modalCompra" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-cart-plus me-2"></i>Registrar compra</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <div class="row">
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Categoría</label>
+                <select name="id_categoria" class="form-select" required>{% for c in categorias %}<option value="{{ c.id_categoria }}">{{ c.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Subcategoría</label>
+                <input type="text" name="subcategoria" class="form-control" list="subcatCompra" placeholder="Ej: Víveres, Explosivos, EPP">
+                <datalist id="subcatCompra">{% for s in ['Víveres', 'Abarrotes', 'Carnes', 'Verduras', 'Explosivos', 'EPP', 'Lubricantes', 'Repuestos', 'Herramientas', 'Materiales', 'Botiquín'] %}<option value="{{ s }}">{% endfor %}</datalist></div>
         </div>
-    </div>
-</div>
+        <div class="row">
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Proveedor</label><input type="text" name="proveedor" id="compraProv" class="form-control" list="listaProv" required>
+                <datalist id="listaProv">{% for p in proveedores %}<option value="{{ p.razon_social }}" data-ruc="{{ p.ruc or '' }}">{% endfor %}</datalist></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">RUC del proveedor</label><input type="text" name="ruc" id="compraRuc" class="form-control" maxlength="11" pattern="(10|15|16|17|20)[0-9]{9}" placeholder="Opcional"></div>
+        </div>
+        <div class="mb-3"><label class="form-label fw-bold">Descripción</label><input type="text" name="descripcion" class="form-control" placeholder="Ej: Arroz Costeño saco 50 kg" required></div>
 
-<!-- MODAL REGISTRO DE COMPRA -->
-<div class="modal fade" id="modalCompra" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title fw-bold"><i class="bi bi-cart-plus me-2"></i>Registrar Adquisición / Factura</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        <div class="card bg-light border-0 p-3 mb-3">
+            <label class="form-check-label fw-bold mb-2"><input type="checkbox" name="ingresar_inventario" value="1" id="chkInv" class="form-check-input me-1" checked> Ingresar al inventario</label>
+            <div class="row" id="bloqueInv">
+                <div class="col-md-6 mb-2"><select name="id_item" id="selItem" class="form-select">
+                    <option value="nuevo">+ Nuevo insumo</option>
+                    {% for i in items %}<option value="{{ i.id_item }}" data-unidad="{{ i.unidad_medida or '' }}">{{ i.codigo_item }} · {{ i.nombre_item }} (stock {{ i.stock_actual }})</option>{% endfor %}
+                </select></div>
+                <div class="col-md-6 mb-2" id="bloqueNuevo"><input type="text" name="nuevo_item" class="form-control" placeholder="Nombre del nuevo insumo (si se deja vacío, usa la descripción)"></div>
             </div>
-            <form method="POST">
-                <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Fecha de Emisión / Adquisición</label>
-                            <input type="date" name="fecha" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Categoría de Insumo</label>
-                            <select name="categoria" class="form-select" required>
-                                <option value="explosivos">Explosivos / Detonadores</option>
-                                <option value="combustible">Combustible / Diesel D2</option>
-                                <option value="repuestos">Repuestos y Maquinaria</option>
-                                <option value="epp">EPP y Seguridad</option>
-                                <option value="herramientas">Herramientas y Varios</option>
-                            </select>
-                        </div>
-                    </div>
+        </div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Nombre del Proveedor</label>
-                            <input type="text" name="proveedor" class="form-control" placeholder="Ej: FAMESA Explosivos S.A.C." required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">RUC del Proveedor</label>
-                            <input type="text" name="ruc" class="form-control" placeholder="Ej: 20123456781">
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label fw-bold">Descripción Detallada del Producto</label>
-                        <input type="text" name="descripcion" class="form-control" placeholder="Ej: Dinamita Gelatina 65% (Caja 25kg)" required>
-                    </div>
-
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Cantidad</label>
-                            <input type="number" step="0.01" name="cantidad" class="form-control" placeholder="Ej: 10" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label fw-bold">Precio Unitario (S/)</label>
-                            <input type="number" step="0.01" name="precio_unitario" class="form-control" placeholder="Ej: 350.00" required>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary fw-bold">Guardar Compra</button>
-                </div>
-            </form>
+        <div class="row">
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Cantidad</label><input type="number" step="0.01" min="0.01" name="cantidad" class="form-control" required></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Unidad</label>
+                <input type="text" name="unidad_medida" id="unidad" class="form-control" list="unidades" placeholder="kg, gal, und">
+                <datalist id="unidades"><option value="kg"><option value="saco"><option value="gal"><option value="litro"><option value="und"><option value="caja"><option value="balón"><option value="metro"></datalist></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Precio unitario (S/)</label><input type="number" step="0.01" min="0" name="precio_unitario" class="form-control" required></div>
+            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Comprobante</label>
+                <select name="tipo_comprobante" class="form-select"><option value="">—</option>{% for t in tipos_comprobante %}<option>{{ t }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="row align-items-center">
+            <div class="col-md-6 mb-2"><input type="text" name="numero_comprobante" class="form-control" placeholder="N° de comprobante"></div>
+            <div class="col-md-6 mb-2"><label class="form-check-label small"><input type="checkbox" name="generar_gasto" value="1" class="form-check-input me-1" checked>
+                Anotar en Gastos (desmárcalo si ya está en el cuaderno de gastos)</label></div>
         </div>
     </div>
-</div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar compra</button></div></form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+    var chk = document.getElementById('chkInv'), sel = document.getElementById('selItem');
+    function actualizar() {
+        document.getElementById('bloqueInv').style.display = chk.checked ? '' : 'none';
+        document.getElementById('bloqueNuevo').style.display = sel.value === 'nuevo' ? '' : 'none';
+        var u = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.unidad; if (u) document.getElementById('unidad').value = u;
+    }
+    chk.addEventListener('change', actualizar); sel.addEventListener('change', actualizar); actualizar();
+    document.getElementById('compraProv').addEventListener('change', function () {
+        var o = document.querySelector('#listaProv option[value="' + this.value.replace(/"/g, '\\"') + '"]');
+        if (o && o.dataset.ruc) document.getElementById('compraRuc').value = o.dataset.ruc;
+    });
+})();
+</script>
 {% endblock %}

@@ -1,9 +1,68 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between mb-4"><h2 class="fw-bold"><i class="bi bi-tools me-2 text-warning"></i>Gestión de Mantenimiento</h2><button class="btn btn-warning fw-bold" data-bs-toggle="modal" data-bs-target="#m"><i class="bi bi-plus-circle me-1"></i>Registrar Mantenimiento</button></div>
-<div class="card border-0 shadow-sm"><div class="card-body p-0"><table class="table table-hover mb-0"><thead class="table-dark"><tr><th>Equipo</th><th>Tipo</th><th>Descripción</th><th>Fecha</th><th>Costo</th></tr></thead><tbody>
-{% for m in mantenimientos %}<tr><td><strong>{{ m.equipo }}</strong></td><td><span class="badge bg-secondary">{{ m.tipo_mantenimiento }}</span></td><td>{{ m.descripcion }}</td><td>{{ m.fecha }}</td><td><strong class="text-danger">S/ {{ "%.2f"|format(m.costo) }}</strong></td></tr>
-{% else %}<tr><td colspan="5" class="text-center py-4 text-muted">No hay mantenimientos registrados.</td></tr>{% endfor %}
-</tbody></table></div></div>
-<div class="modal fade" id="m" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header bg-warning"><h5 class="modal-title fw-bold">Nuevo Mantenimiento</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><form method="POST"><div class="modal-body"><input type="text" name="equipo" class="form-control mb-3" placeholder="Equipo / Maquinaria" required><select name="tipo_mantenimiento" class="form-select mb-3"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option></select><input type="text" name="descripcion" class="form-control mb-3" placeholder="Trabajo realizado" required><input type="date" name="fecha" class="form-control mb-3" required><input type="number" step="0.01" name="costo" class="form-control mb-3" placeholder="Costo S/" required></div><div class="modal-footer"><button type="submit" class="btn btn-warning fw-bold">Guardar</button></div></form></div></div></div>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-tools me-2 text-primary"></i>Gestión de mantenimiento</h2>
+    {% if puede('mantenimiento', 'puede_crear') %}
+    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalMant" {{ 'disabled' if not equipos }}>
+        <i class="bi bi-plus-circle me-1"></i>Registrar mantenimiento</button>
+    {% endif %}
+</div>
+
+<h6 class="fw-bold text-muted text-uppercase small">Equipos registrados en Maquinaria</h6>
+<div class="row g-2 mb-4">
+    {% for e in equipos %}
+    <div class="col-md-6 col-xl-4">
+        <div class="card shadow-sm h-100 p-2 d-flex flex-column {{ 'border border-2 border-warning' if e.estado == 'mantenimiento' else 'border-0' }}">
+            <div class="d-flex justify-content-between">
+                <strong>{{ e.codigo }} · {{ e.nombre }}</strong>
+                {% if e.estado == 'mantenimiento' %}<span class="badge bg-warning">En mantenimiento</span>
+                {% elif e.estado == 'inoperativo' %}<span class="badge bg-danger">Inoperativo</span>
+                {% else %}<span class="badge bg-success">Operativo</span>{% endif %}
+            </div>
+            <small class="text-muted">Horómetro {{ e.horometro_actual }} h · Último mant.: {{ e.fecha_ultimo_mantenimiento.strftime('%d/%m/%Y') if e.fecha_ultimo_mantenimiento else 'sin registro' }}</small>
+            <small>{{ e.n_mant }} mantenimiento(s) · {{ e.costo_total|soles }}</small>
+            {% if puede('mantenimiento', 'puede_crear') %}
+            <a href="{{ url_for('modulo_mantenimiento', id_maquinaria=e.id_maquinaria) }}" class="btn btn-sm btn-editar mt-1 align-self-start">Registrar mantenimiento</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}<p class="text-muted">No hay equipos. Regístralos primero en Maquinaria.</p>{% endfor %}
+</div>
+
+<div class="card border-0 shadow-sm"><div class="card-header bg-white fw-bold">Historial de mantenimientos</div><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0 small">
+    <thead class="table-dark"><tr><th>Fecha</th><th>Equipo</th><th>Tipo</th><th>Descripción</th><th>Horómetro</th><th class="text-end">Costo</th></tr></thead>
+    <tbody>
+    {% for m in mantenimientos %}
+    <tr><td>{{ m.fecha.strftime('%d/%m/%Y') }}</td><td><strong>{{ m.equipo }}</strong>{% if not m.id_maquinaria %}<small class="d-block text-danger">No enlazado a Maquinaria</small>{% endif %}</td>
+        <td><span class="badge bg-secondary text-capitalize">{{ m.tipo_mantenimiento }}</span></td><td>{{ m.descripcion }}</td>
+        <td>{{ m.horometro or '' }}</td><td class="text-end fw-bold">{{ m.costo|soles }}</td></tr>
+    {% else %}<tr><td colspan="6" class="text-center py-4 text-muted">No hay mantenimientos registrados.</td></tr>{% endfor %}
+    </tbody>
+</table></div></div></div>
+
+<div class="modal fade" id="modalMant" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Nuevo mantenimiento</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST"><div class="modal-body">
+        <label class="form-label fw-bold">Equipo</label>
+        <select name="id_maquinaria" class="form-select mb-2" required>
+            {% for e in equipos %}<option value="{{ e.id_maquinaria }}" {{ 'selected' if sel == e.id_maquinaria }}>{{ e.codigo }} - {{ e.nombre }} ({{ e.estado }})</option>{% endfor %}
+        </select>
+        <div class="row">
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Tipo</label>
+                <select name="tipo_mantenimiento" class="form-select"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option></select></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+        </div>
+        <label class="form-label fw-bold">Trabajo realizado</label><input type="text" name="descripcion" class="form-control mb-2" required>
+        <div class="row">
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Costo (S/)</label><input type="number" step="0.01" min="0" name="costo" class="form-control" required></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Horómetro (h)</label><input type="number" step="0.1" min="0" name="horometro" class="form-control"></div>
+        </div>
+        <label class="form-label fw-bold">Estado del equipo después</label>
+        <select name="nuevo_estado" class="form-select mb-2"><option value="operativo">Operativo</option><option value="mantenimiento">Sigue en mantenimiento</option><option value="inoperativo">Inoperativo</option></select>
+        <label class="form-check-label small"><input type="checkbox" name="generar_gasto" value="1" class="form-check-input me-1" checked>
+            Registrar el costo en Gastos (desmárcalo si ya lo anotaste allí)</label>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
+</div></div></div>
 {% endblock %}
+{% block scripts %}{% if sel %}<script>new bootstrap.Modal(document.getElementById('modalMant')).show();</script>{% endif %}{% endblock %}

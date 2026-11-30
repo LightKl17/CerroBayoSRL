@@ -8,26 +8,75 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
+        /* Paleta de la empresa: cobre, blanco, dorado y plata.
+           Tres colores de edición: CREAR = dorado, EDITAR = plata, ELIMINAR = cobre. */
         :root {
+            --cobre: #b87333;
+            --cobre-oscuro: #8a5223;
+            --cobre-claro: #f3e2d3;
             --oro: #d4af37;
             --oro-claro: #f0d478;
             --oro-oscuro: #a3811f;
+            --plata: #c0c0c0;
+            --plata-clara: #ececec;
+            --plata-oscura: #7d8086;
+            --blanco: #ffffff;
             --carbon: #14171c;
             --carbon-claro: #1f242c;
         }
-        body { background-color: #f4f2ec; }
+        body { background-color: #f7f6f3 !important; }
+        .card { background-color: var(--blanco); }
         .bg-dark { background-color: var(--carbon) !important; }
         .bg-secondary.bg-opacity-25 { background-color: rgba(212, 175, 55, 0.12) !important; border-color: var(--oro-oscuro) !important; }
         .border-secondary { border-color: rgba(212, 175, 55, 0.35) !important; }
         .text-warning, .brand-gold { color: var(--oro) !important; }
+        .text-primary, .text-success, .text-info { color: var(--cobre) !important; }
+        .text-danger { color: var(--cobre-oscuro) !important; }
         .badge.bg-warning { background-color: var(--oro) !important; color: #14171c !important; }
-        .btn-warning { background-color: var(--oro) !important; border-color: var(--oro-oscuro) !important; color: #14171c !important; }
-        .btn-warning:hover { background-color: var(--oro-claro) !important; border-color: var(--oro) !important; }
+        .badge.bg-primary, .badge.bg-success { background-color: var(--cobre) !important; }
+        .badge.bg-info, .badge.bg-secondary { background-color: var(--plata) !important; color: #14171c !important; }
         .nav-pills .nav-link.bg-primary.bg-opacity-25 { background-color: rgba(212, 175, 55, 0.18) !important; }
         .sidebar-brand-name { font-size: 0.95rem; line-height: 1.15; letter-spacing: 0.02em; }
+
+        /* CREAR (dorado) */
+        .btn-crear, .btn-primary, .btn-success, .btn-warning {
+            background-color: var(--oro) !important; border-color: var(--oro-oscuro) !important; color: #14171c !important;
+        }
+        .btn-crear:hover, .btn-primary:hover, .btn-success:hover, .btn-warning:hover {
+            background-color: var(--oro-claro) !important; border-color: var(--oro) !important;
+        }
+        /* EDITAR (plata) */
+        .btn-editar, .btn-secondary, .btn-outline-secondary {
+            background-color: var(--plata-clara) !important; border-color: var(--plata) !important; color: #14171c !important;
+        }
+        .btn-editar:hover, .btn-secondary:hover, .btn-outline-secondary:hover { background-color: var(--plata) !important; }
+        /* ELIMINAR (cobre) */
+        .btn-eliminar, .btn-danger {
+            background-color: var(--cobre) !important; border-color: var(--cobre-oscuro) !important; color: #fff !important;
+        }
+        .btn-eliminar:hover, .btn-danger:hover { background-color: var(--cobre-oscuro) !important; }
+        .btn-outline-danger { color: var(--cobre-claro) !important; border-color: var(--cobre) !important; }
+        .btn-outline-danger:hover { background-color: var(--cobre) !important; color: #fff !important; }
+
+        .modal-header.bg-primary, .modal-header.bg-success, .modal-header.bg-secondary, .modal-header.bg-info {
+            background: linear-gradient(135deg, var(--cobre) 0%, var(--cobre-oscuro) 100%) !important; color: #fff !important;
+        }
+        .modal-header.bg-warning { background: linear-gradient(135deg, var(--oro-claro), var(--oro)) !important; }
+        .table-dark, .table-dark th { --bs-table-bg: var(--carbon); }
+        thead.table-dark tr { border-bottom: 3px solid var(--cobre); }
+        .nav-tabs .nav-link.active { border-top: 3px solid var(--cobre); font-weight: 600; }
+        .nav-tabs .nav-link { color: var(--carbon-claro); }
+        .progress-bar.bg-cobre { background-color: var(--cobre) !important; }
+        .progress-bar.bg-oro { background-color: var(--oro) !important; }
+        .kpi { border-left: 5px solid var(--cobre); }
+        .kpi.oro { border-left-color: var(--oro); }
+        .kpi.plata { border-left-color: var(--plata-oscura); }
+        main a:not(.btn), .p-4 a:not(.btn):not(.nav-link) { color: var(--cobre-oscuro); }
+        td.text-end { white-space: nowrap; }
+        .foto-respaldo { width: 100%; height: 180px; object-fit: cover; border-radius: .375rem; border: 1px solid var(--plata); }
     </style>
 </head>
-<body class="bg-light">
+<body>
 
     <div class="d-flex">
         <!-- SIDEBAR DINÁMICO -->
@@ -68,7 +117,7 @@
                                 {% for submod in grupo.modulos %}
                                     <li class="mb-1">
                                         {% if submod is mapping %}
-                                            <a href="{{ submod.ruta }}" class="nav-link text-white-50 text-capitalize py-1 px-2 border-start border-secondary d-flex align-items-center" style="font-size: 0.9rem;">
+                                            <a href="{{ submod.ruta }}" class="nav-link text-white-50 py-1 px-2 border-start border-secondary d-flex align-items-center" style="font-size: 0.9rem;">
                                                 <i class="bi {{ submod.icono if submod.icono else 'bi-circle' }} me-2 text-warning" style="font-size: 0.8rem;"></i>
                                                 <span>{{ submod.nombre }}</span>
                                             </a>
@@ -109,5 +158,13 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    // Abre la pestaña indicada en ?tab=... (por ejemplo después de guardar)
+    (function () {
+        var tab = new URLSearchParams(location.search).get('tab');
+        if (tab) { var b = document.querySelector('[data-bs-target="#tab-' + tab + '"]'); if (b) bootstrap.Tab.getOrCreateInstance(b).show(); }
+    })();
+    </script>
+    {% block scripts %}{% endblock %}
 </body>
 </html>
