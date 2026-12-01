@@ -32,7 +32,7 @@
         </div>
         <label class="form-label fw-bold">Zona</label>
         <select name="id_zona" class="form-select mb-2" required>{% for z in zonas %}<option value="{{ z.id_zona }}">{{ z.nombre }}</option>{% endfor %}</select>
-        <label class="form-label fw-bold">Descripción</label><input type="text" name="descripcion" class="form-control mb-2" placeholder="Detalle de lo ocurrido" required>
+        <label class="form-label fw-bold">Descripción</label><input type="text" name="descripcion" data-sugerir="descripcion_seguridad" class="form-control mb-2" placeholder="Detalle de lo ocurrido" required>
         <div class="row">
             <div class="col-6 mb-2"><label class="form-label fw-bold">Persona involucrada</label>
                 <select name="id_empleado" class="form-select"><option value="">—</option>{% for p in personal %}<option value="{{ p.id_empleado }}">{{ p.nombre }}</option>{% endfor %}</select></div>

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <h2 class="fw-bold mb-0"><i class="bi bi-wallet2 me-2 text-primary"></i>Gastos de operación (ECB)</h2>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
         <form method="GET" class="d-flex gap-2">
             <select name="periodo" class="form-select" onchange="this.form.submit()">
                 <option value="todos" {{ 'selected' if periodo == 'todos' }}>Todos los meses</option>
@@ -13,6 +13,7 @@
             </select>
         </form>
         {% if puede('gastos', 'puede_crear') %}
+        <a href="{{ url_for('lectura.leer_foto') }}" class="btn btn-editar fw-bold text-nowrap"><i class="bi bi-camera me-1"></i> Leer foto con IA</a>
         <button class="btn btn-crear fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#modalGasto">
             <i class="bi bi-plus-circle me-1"></i> Registrar gasto
         </button>
@@ -139,7 +140,7 @@
                 <div class="col-md-4">
                     <label class="form-label small fw-bold">{{ c.nombre }}</label>
                     <div class="input-group"><span class="input-group-text">S/</span>
-                    <input type="number" step="0.01" min="0" name="monto_{{ c.id_categoria }}" class="form-control"
+                    <input type="number" inputmode="decimal" step="0.01" min="0" name="monto_{{ c.id_categoria }}" class="form-control"
                            value="{{ '%.2f'|format(c.presupuesto) if periodo != 'todos' and c.presupuesto > 0 else '' }}" placeholder="0.00"></div>
                     <small class="text-muted">Gastado: {{ soles(c.ejecutado) }}</small>
                 </div>
@@ -176,13 +177,13 @@
                 <h6 class="fw-bold">Registrar adelanto</h6>
                 <form method="POST" action="{{ url_for('control.registrar_adelanto') }}">
                     <input type="date" name="fecha" class="form-control mb-2" value="{{ hoy }}" required>
-                    <input type="text" name="entregado_por" class="form-control mb-2" placeholder="Entregado por (ej. Ever Sosa)" required>
+                    <input type="text" name="entregado_por" data-sugerir="entregado_por" class="form-control mb-2" placeholder="Entregado por (ej. Ever Sosa)" required>
                     <input type="text" name="destino" class="form-control mb-2" value="ECB" placeholder="Destino">
                     <div class="input-group mb-2">
                         <select name="moneda" class="form-select" style="max-width: 110px;"><option value="PEN">S/</option><option value="USD">US$</option></select>
-                        <input type="number" step="0.01" min="0.01" name="monto" class="form-control" placeholder="Monto" required>
+                        <input type="number" inputmode="decimal" step="0.01" min="0.01" name="monto" class="form-control" placeholder="Monto" required>
                     </div>
-                    <input type="text" name="medio" class="form-control mb-2" placeholder="Medio (efectivo, transferencia…)">
+                    <input type="text" name="medio" data-sugerir="medio" class="form-control mb-2" placeholder="Medio (efectivo, transferencia…)">
                     <input type="text" name="observacion" class="form-control mb-2" placeholder="Observación">
                     <button class="btn btn-crear fw-bold w-100">Guardar adelanto</button>
                 </form>
@@ -223,12 +224,7 @@
 </div>
 </div>
 
-<!-- Listas de sugerencias compartidas por los dos formularios de gasto -->
-<datalist id="subcategorias">
-    {% for s in ['Víveres', 'Abarrotes', 'Camioneta', 'Scoop', 'Generador', 'Explosivos', 'EPP', 'Materiales',
-                 'Perforación', 'Lubricantes', 'Reparaciones', 'Servicios', 'Trámites', 'Transporte de equipos',
-                 'Vehículos', 'Campamento', 'Herramientas', 'Varios'] %}<option value="{{ s }}">{% endfor %}
-</datalist>
+<!-- Lista de proveedores compartida por los dos formularios de gasto -->
         <datalist id="listaProveedores">{% for p in proveedores %}<option value="{{ p.razon_social }}">{% endfor %}</datalist>
 
 <!-- MODAL NUEVO GASTO -->
@@ -236,7 +232,7 @@
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-wallet2 me-2"></i>Registrar gasto</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST" enctype="multipart/form-data">
-        <div class="modal-body">{% include '_form_gasto.html' %}
+        <div class="modal-body">{% set prefijo = 'nuevo' %}{% include '_form_gasto.html' %}
             <div class="mb-2"><label class="form-label fw-bold">Foto del comprobante (opcional)</label>
                 <input type="file" name="foto" class="form-control" accept="image/*,.pdf"></div>
         </div>
@@ -251,7 +247,7 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST" action="{{ url_for('control.editar_gasto') }}" enctype="multipart/form-data" id="formEditar">
         <input type="hidden" name="id_gasto">
-        <div class="modal-body">{% include '_form_gasto.html' %}
+        <div class="modal-body">{% set prefijo = 'editar' %}{% include '_form_gasto.html' %}
             <div class="mb-2"><label class="form-label fw-bold">Agregar foto del comprobante</label>
                 <input type="file" name="foto" class="form-control" accept="image/*,.pdf"></div>
         </div>
@@ -262,13 +258,21 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/categorias.js') }}"></script>
 <script>
+var CATALOGO = {{ catalogo|tojson }};
+['modalGasto', 'modalEditar'].forEach(function (id) {
+    var m = document.getElementById(id); if (!m) return;
+    Categorias.enlazar({ catalogo: CATALOGO, concepto: m.querySelector('.f-concepto'), categoria: m.querySelector('.f-cat'),
+                         subcategoria: m.querySelector('.f-sub'), lista: m.querySelector('.f-lista'), aviso: m.querySelector('.f-aviso') });
+});
 document.getElementById('modalEditar').addEventListener('show.bs.modal', function (ev) {
     var d = ev.relatedTarget.dataset, f = document.getElementById('formEditar');
     f.id_gasto.value = d.id; f.fecha.value = d.fecha; f.id_categoria.value = d.categoria;
     f.subcategoria.value = d.subcategoria; f.concepto.value = d.concepto; f.monto.value = d.monto;
     f.proveedor.value = d.proveedor; f.tipo_comprobante.value = d.tipo; f.numero_comprobante.value = d.numero;
     f.observacion.value = d.observacion; f.id_empleado.value = d.empleado; f.por_verificar.checked = d.verificar === '1';
+    f.id_categoria.dispatchEvent(new Event('change'));   // respeta la categoría ya guardada
 });
 </script>
 {% endblock %}

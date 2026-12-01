@@ -66,7 +66,7 @@
             <div class="col-md-5 mb-3"><label class="form-label fw-bold">Cliente</label><input type="text" name="cliente" id="ventaCliente" class="form-control" list="listaClientes" required>
                 <datalist id="listaClientes">{% for c in clientes %}<option value="{{ c.razon_social }}" data-ruc="{{ c.ruc }}">{% endfor %}</datalist></div>
             <div class="col-md-3 mb-3"><label class="form-label fw-bold">RUC del cliente</label>
-                <input type="text" name="ruc_cliente" id="ventaRuc" class="form-control" pattern="(10|15|16|17|20)[0-9]{9}" maxlength="11" title="11 dígitos" required></div>
+                <input type="text" name="ruc_cliente" inputmode="numeric" id="ventaRuc" class="form-control" pattern="(10|15|16|17|20)[0-9]{9}" maxlength="11" title="11 dígitos" required></div>
         </div>
         <div class="row">
             <div class="col-md-4 mb-3"><label class="form-label fw-bold">Mineral / producto</label>
@@ -77,22 +77,22 @@
                     <option value="Concentrado de Plomo / Zinc">Concentrado de Plomo / Zinc</option>
                 </select></div>
             <div class="col-md-3 mb-3"><label class="form-label fw-bold">Toneladas (TM)</label>
-                <input type="number" step="0.01" min="0.01" name="toneladas" id="ventaToneladas" class="form-control" required>
+                <input type="number" inputmode="decimal" step="0.01" min="0.01" name="toneladas" id="ventaToneladas" class="form-control" required>
                 <small class="text-muted" id="ventaDisp"></small></div>
             <div class="col-md-3 mb-3"><label class="form-label fw-bold">Precio por TM (S/)</label>
-                <input type="number" step="0.01" min="0.01" name="precio_tm" id="ventaPrecioTm" class="form-control" required></div>
+                <input type="number" inputmode="decimal" step="0.01" min="0.01" name="precio_tm" id="ventaPrecioTm" class="form-control" required></div>
             <div class="col-md-2 mb-3"><label class="form-label fw-bold">Total</label>
                 <input type="text" id="ventaTotal" class="form-control" readonly></div>
         </div>
         <hr><h6 class="fw-bold mb-3"><i class="bi bi-truck me-1"></i>Despacho (lo usa la guía de remisión)</h6>
         <div class="row">
             <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha de transporte</label><input type="date" name="fecha_transporte" class="form-control" value="{{ hoy }}" required></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de partida</label><input type="text" name="punto_partida" class="form-control" value="Mina Cerro Bayo - Áncash" required></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de llegada</label><input type="text" name="punto_llegada" class="form-control" placeholder="Ej: Planta / almacén del cliente" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de partida</label><input type="text" name="punto_partida" data-sugerir="punto" class="form-control" value="Mina Cerro Bayo - Áncash" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Punto de llegada</label><input type="text" name="punto_llegada" data-sugerir="punto" class="form-control" placeholder="Ej: Planta / almacén del cliente" required></div>
         </div>
         <div class="row">
-            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Placa</label><input type="text" name="placa" class="form-control" placeholder="Ej: F3X-892" required></div>
-            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Chofer</label><input type="text" name="chofer" class="form-control" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Placa</label><input type="text" name="placa" data-sugerir="placa" class="form-control" placeholder="Ej: F3X-892" required></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Chofer</label><input type="text" name="chofer" data-sugerir="chofer" class="form-control" required></div>
         </div>
     </div>
     <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>

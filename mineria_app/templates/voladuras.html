@@ -33,19 +33,19 @@
             <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" required></div>
             <div class="col-md-4 mb-3"><label class="form-label fw-bold">Zona</label>
                 <select name="id_zona" class="form-select" required>{% for z in zonas %}<option value="{{ z.id_zona }}">{{ z.nombre }}</option>{% endfor %}</select></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Labor (opcional)</label><input type="text" name="labor" class="form-control" placeholder="Ej: NV 2400 - Galería Sur"></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Labor (opcional)</label><input type="text" name="labor" data-sugerir="labor" class="form-control" placeholder="Ej: NV 2400 - Galería Sur"></div>
         </div>
         <div class="row">
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Taladros perforados</label><input type="number" min="0" name="taladros_perforados" class="form-control" required></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Taladros disparados</label><input type="number" min="0" name="taladros_disparados" class="form-control" required></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Tonelaje roto (TM)</label><input type="number" step="0.01" min="0" name="tonelaje_estimado" class="form-control" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Taladros perforados</label><input type="number" inputmode="decimal" min="0" name="taladros_perforados" class="form-control" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Taladros disparados</label><input type="number" inputmode="decimal" min="0" name="taladros_disparados" class="form-control" required></div>
+            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Tonelaje roto (TM)</label><input type="number" inputmode="decimal" step="0.01" min="0" name="tonelaje_estimado" class="form-control" required></div>
         </div>
         <label class="form-label fw-bold">Explosivos y accesorios usados (opcional)</label>
         {% for n in range(1, 4) %}
         <div class="row g-2 mb-2">
             <div class="col-8"><select name="item_{{ n }}" class="form-select form-select-sm"><option value="">— insumo —</option>
                 {% for i in items %}<option value="{{ i.id_item }}">{{ i.nombre_item }} (stock {{ i.stock_actual }} {{ i.unidad_medida or '' }})</option>{% endfor %}</select></div>
-            <div class="col-4"><input type="number" step="0.01" min="0" name="cant_{{ n }}" class="form-control form-control-sm" placeholder="Cantidad"></div>
+            <div class="col-4"><input type="number" inputmode="decimal" step="0.01" min="0" name="cant_{{ n }}" class="form-control form-control-sm" placeholder="Cantidad"></div>
         </div>
         {% endfor %}
     </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>

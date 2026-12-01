@@ -7,8 +7,9 @@ import os
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response, abort, send_from_directory
 from config import get_db_connection
 from decoradores import login_required, requerir_permiso
-from helpers import (a_numero, periodo_actual, periodo_con_datos, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
-                     registrar_consumo, obtener_proveedor, AREAS_CONSUMO, TIPOS_COMPROBANTE)
+from helpers import (buscar_repetido, a_numero, periodo_actual, periodo_con_datos, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
+                     registrar_consumo, obtener_proveedor, nombre_proveedor, obtener_subcategoria, catalogo_categorias,
+                     oracion, mayusculas, limpiar_texto, nombre_persona, AREAS_CONSUMO, TIPOS_COMPROBANTE)
 
 control_bp = Blueprint('control', __name__)
 
@@ -32,8 +33,13 @@ def _validar_gasto(cur):
     id_empleado = request.form.get('id_empleado', type=int)
     if cat['codigo'] == 'PLAN' and not id_empleado and not request.form.get('proveedor'):
         raise ValueError('Para "Planilla sin seguro" indica el empleado o a quién se pagó.')
-    id_proveedor = obtener_proveedor(cur, request.form.get('proveedor')) if request.form.get('proveedor') else None
-    return monto, id_proveedor, id_empleado
+    id_proveedor = obtener_proveedor(cur, request.form.get('proveedor')) if limpiar_texto(request.form.get('proveedor')) else None
+    id_sub, sub = obtener_subcategoria(cur, request.form.get('id_categoria'), request.form.get('subcategoria'),
+                                       request.form.get('concepto'))
+    return {'monto': monto, 'id_proveedor': id_proveedor, 'id_empleado': id_empleado,
+            'proveedor': nombre_proveedor(cur, id_proveedor), 'id_subcategoria': id_sub, 'subcategoria': sub,
+            'concepto': oracion(request.form.get('concepto')), 'numero': mayusculas(request.form.get('numero_comprobante')),
+            'observacion': oracion(request.form.get('observacion'))}
 
 
 # ---------------------------------------------------------------------
@@ -48,24 +54,28 @@ def modulo_gastos():
 
     if request.method == 'POST':
         try:
-            monto, id_proveedor, id_empleado = _validar_gasto(cur)
+            v = _validar_gasto(cur)
+            monto = v['monto']
             cur.execute("""
                 INSERT INTO gastos (fecha, id_categoria, subcategoria, concepto, monto, proveedor,
                                     tipo_comprobante, numero_comprobante, por_verificar, observacion, id_usuario,
-                                    id_proveedor, id_empleado)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                    id_proveedor, id_empleado, id_subcategoria)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id_gasto;
-            """, (request.form.get('fecha'), request.form.get('id_categoria'),
-                  request.form.get('subcategoria') or None, request.form.get('concepto', '').strip(),
-                  monto, request.form.get('proveedor') or None, request.form.get('tipo_comprobante') or None,
-                  request.form.get('numero_comprobante') or None, bool(request.form.get('por_verificar')),
-                  request.form.get('observacion') or None, session.get('user_id'), id_proveedor, id_empleado))
+            """, (request.form.get('fecha'), request.form.get('id_categoria'), v['subcategoria'], v['concepto'],
+                  monto, v['proveedor'], request.form.get('tipo_comprobante') or None, v['numero'],
+                  bool(request.form.get('por_verificar')), v['observacion'], session.get('user_id'),
+                  v['id_proveedor'], v['id_empleado'], v['id_subcategoria']))
             id_gasto = cur.fetchone()['id_gasto']
 
             guardar_respaldo(cur, request.files.get('foto'), f"Comprobante: {request.form.get('concepto', '')[:120]}",
                              'gastos', session.get('user_id'), id_gasto=id_gasto)
+            aviso = buscar_repetido(cur, request.form.get('fecha'), monto, v['concepto'], v['numero'], excluir=id_gasto)
+            if aviso:
+                cur.execute("UPDATE gastos SET por_verificar = TRUE WHERE id_gasto = %s;", (id_gasto,))
             conn.commit()
-            flash(f'Gasto registrado: {request.form.get("concepto")} (S/ {monto:,.2f}).', 'success')
+            extra = f' ⚠ Ojo: {aviso["mensaje"]}. Quedó marcado «por verificar».' if aviso else ''
+            flash(f'Gasto registrado: {v["concepto"]} (S/ {monto:,.2f}).{extra}', 'success')
         except Exception as e:
             conn.rollback()
             flash(f'Error al registrar el gasto: {e}', 'danger')
@@ -143,10 +153,11 @@ def modulo_gastos():
     empleados = cur.fetchall()
     cur.execute("SELECT razon_social FROM catalogo_proveedores ORDER BY razon_social;")
     proveedores = cur.fetchall()
+    catalogo = catalogo_categorias(cur)
     cur.close()
     conn.close()
 
-    return render_template('gastos.html', empleados=empleados, proveedores=proveedores, resumen=resumen, total=total, total_presupuesto=total_presupuesto,
+    return render_template('gastos.html', empleados=empleados, proveedores=proveedores, catalogo=catalogo, resumen=resumen, total=total, total_presupuesto=total_presupuesto,
                            gastos=gastos, periodo=periodo, periodos=periodos, id_cat=id_cat,
                            solo_verificar=solo_verificar, n_verificar=n_verificar, adelantos=adelantos,
                            total_adelantos=total_adelantos, respaldos=respaldos, categorias=categorias,
@@ -166,17 +177,16 @@ def editar_gasto():
             raise ValueError('El gasto no existe.')
         if fila['origen'] != 'manual':
             raise ValueError(f"Este gasto viene del módulo de {fila['origen']}; corrígelo allí.")
-        monto, id_proveedor, id_empleado = _validar_gasto(cur)
+        v = _validar_gasto(cur)
         cur.execute("""
             UPDATE gastos SET fecha = %s, id_categoria = %s, subcategoria = %s, concepto = %s, monto = %s,
                    proveedor = %s, tipo_comprobante = %s, numero_comprobante = %s,
-                   por_verificar = %s, observacion = %s, id_proveedor = %s, id_empleado = %s
+                   por_verificar = %s, observacion = %s, id_proveedor = %s, id_empleado = %s, id_subcategoria = %s
             WHERE id_gasto = %s;
-        """, (request.form.get('fecha'), request.form.get('id_categoria'), request.form.get('subcategoria') or None,
-              request.form.get('concepto', '').strip(), monto,
-              request.form.get('proveedor') or None, request.form.get('tipo_comprobante') or None,
-              request.form.get('numero_comprobante') or None, bool(request.form.get('por_verificar')),
-              request.form.get('observacion') or None, id_proveedor, id_empleado, request.form.get('id_gasto')))
+        """, (request.form.get('fecha'), request.form.get('id_categoria'), v['subcategoria'], v['concepto'], v['monto'],
+              v['proveedor'], request.form.get('tipo_comprobante') or None, v['numero'],
+              bool(request.form.get('por_verificar')), v['observacion'], v['id_proveedor'], v['id_empleado'],
+              v['id_subcategoria'], request.form.get('id_gasto')))
         guardar_respaldo(cur, request.files.get('foto'), f"Comprobante: {request.form.get('concepto', '')[:120]}",
                          'gastos', session.get('user_id'), id_gasto=request.form.get('id_gasto'))
         conn.commit()
@@ -252,9 +262,9 @@ def registrar_adelanto():
         cur.execute("""
             INSERT INTO adelantos (fecha, entregado_por, destino, monto, moneda, medio, observacion, id_usuario)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
-        """, (request.form.get('fecha'), request.form.get('entregado_por', '').strip(),
-              request.form.get('destino') or 'ECB', monto, request.form.get('moneda') or 'PEN',
-              request.form.get('medio') or None, request.form.get('observacion') or None, session.get('user_id')))
+        """, (request.form.get('fecha'), nombre_persona(request.form.get('entregado_por')),
+              mayusculas(request.form.get('destino')) or 'ECB', monto, request.form.get('moneda') or 'PEN',
+              oracion(request.form.get('medio')), oracion(request.form.get('observacion')), session.get('user_id')))
         conn.commit()
         flash('Adelanto de dinero registrado.', 'success')
     except Exception as e:
@@ -310,7 +320,7 @@ def modulo_viajes():
     if request.method == 'POST':
         try:
             id_empleado = request.form.get('id_empleado', type=int)
-            responsable = request.form.get('responsable', '').strip()
+            responsable = nombre_persona(request.form.get('responsable')) or ''
             if id_empleado:
                 cur.execute("SELECT nombres || ' ' || apellidos AS n FROM empleados WHERE id_empleado = %s;", (id_empleado,))
                 fila = cur.fetchone()
@@ -323,8 +333,8 @@ def modulo_viajes():
                 INSERT INTO viajes (fecha, responsable, destino, detalle, vehiculo, id_usuario, id_empleado)
                 VALUES (%s, %s, %s, %s, %s, %s, %s);
             """, (request.form.get('fecha'), responsable,
-                  request.form.get('destino') or 'ECB', request.form.get('detalle') or None,
-                  request.form.get('vehiculo') or None, session.get('user_id'), id_empleado))
+                  oracion(request.form.get('destino')) or 'ECB', oracion(request.form.get('detalle')),
+                  oracion(request.form.get('vehiculo')), session.get('user_id'), id_empleado))
             conn.commit()
             flash('Viaje registrado.', 'success')
         except Exception as e:

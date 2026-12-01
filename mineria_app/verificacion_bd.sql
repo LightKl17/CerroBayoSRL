@@ -74,5 +74,17 @@ UNION ALL
 SELECT 33 AS n, 'Finanzas' AS grupo, 'error' AS nivel, 'Fotos de respaldo sin archivo guardado' AS verificacion, (SELECT COUNT(*) FROM respaldos WHERE contenido IS NULL AND LEFT(archivo, 9) <> 'cuaderno_') AS cantidad
 UNION ALL
 SELECT 34 AS n, 'Finanzas' AS grupo, 'aviso' AS nivel, 'Categorías que superan su presupuesto del mes' AS verificacion, (SELECT COUNT(*) FROM presupuestos p WHERE p.monto > 0 AND p.monto < (SELECT COALESCE(SUM(g.monto), 0) FROM gastos g WHERE g.id_categoria = p.id_categoria AND TO_CHAR(g.fecha, 'YYYY-MM') = p.periodo)) AS cantidad
+UNION ALL
+SELECT 35 AS n, 'Datos limpios' AS grupo, 'error' AS nivel, 'Gastos sin subcategoría' AS verificacion, (SELECT COUNT(*) FROM gastos WHERE id_subcategoria IS NULL) AS cantidad
+UNION ALL
+SELECT 36 AS n, 'Datos limpios' AS grupo, 'error' AS nivel, 'Gastos cuya subcategoría es de otra categoría' AS verificacion, (SELECT COUNT(*) FROM gastos g JOIN subcategorias_gasto s ON s.id_subcategoria = g.id_subcategoria WHERE s.id_categoria <> g.id_categoria) AS cantidad
+UNION ALL
+SELECT 37 AS n, 'Datos limpios' AS grupo, 'error' AS nivel, 'Proveedores repetidos (mismo nombre escrito distinto)' AS verificacion, (SELECT COUNT(*) FROM (SELECT clave FROM catalogo_proveedores WHERE clave IS NOT NULL GROUP BY clave HAVING COUNT(*) > 1) x) AS cantidad
+UNION ALL
+SELECT 38 AS n, 'Datos limpios' AS grupo, 'aviso' AS nivel, 'Insumos repetidos (mismo nombre escrito distinto)' AS verificacion, (SELECT COUNT(*) FROM (SELECT clave FROM inventario WHERE clave IS NOT NULL GROUP BY clave HAVING COUNT(*) > 1) x) AS cantidad
+UNION ALL
+SELECT 39 AS n, 'Datos limpios' AS grupo, 'error' AS nivel, 'Compras sin comprobante general' AS verificacion, (SELECT COUNT(*) FROM compras WHERE id_documento IS NULL) AS cantidad
+UNION ALL
+SELECT 40 AS n, 'Datos limpios' AS grupo, 'aviso' AS nivel, 'Posibles gastos repetidos (mismo día y monto, o mismo comprobante)' AS verificacion, (SELECT COUNT(*) FROM gastos a JOIN gastos b ON a.id_gasto < b.id_gasto WHERE (a.fecha = b.fecha AND a.monto = b.monto AND fn_clave(a.concepto) = fn_clave(b.concepto)) OR (a.numero_comprobante IS NOT NULL AND UPPER(a.numero_comprobante) = UPPER(b.numero_comprobante) AND a.monto = b.monto)) AS cantidad
 ) v
 ORDER BY n;

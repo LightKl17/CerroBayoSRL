@@ -3,6 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#1a1e25">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Cerro Bayo">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/icono-192.png') }}">
     <title>COMPAÑÍA MINERA CERRO BAYO S.R.L. | Sistema de Gestión</title>
     <!-- Bootstrap 5 y Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -107,11 +113,16 @@
         .barra-nombre { width: 230px; flex-shrink: 0; }
         .barra-valor { width: 110px; flex-shrink: 0; }
         @media (max-width: 575.98px) { .barra-nombre { width: 38%; } .barra-valor { width: auto; min-width: 85px; } }
+        /* Formularios emergentes: el botón Guardar siempre visible abajo, el contenido se desliza */
+        .modal-dialog-scrollable .modal-content > form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }
+        .modal-dialog-scrollable .modal-content > form > .modal-body { overflow-y: auto; }
+        .modal-footer { background: #fff; }
+        body.modal-open #btnPendientes { display: none !important; }
         /* Tablas anchas: se deslizan con el dedo, sin romper la página */
         .table-responsive { -webkit-overflow-scrolling: touch; }
     </style>
 </head>
-<body>
+<body data-usuario="{{ session.get('username', '') }}">
 
     <!-- BARRA SUPERIOR (solo en celular y tablet) -->
     <nav class="barra-movil d-lg-none bg-dark text-white d-flex align-items-center px-2 py-2 sticky-top shadow">
@@ -220,6 +231,8 @@
         if (tab) { var b = document.querySelector('[data-bs-target="#tab-' + tab + '"]'); if (b) bootstrap.Tab.getOrCreateInstance(b).show(); }
     })();
     </script>
+    <script src="{{ url_for('static', filename='js/sugerencias.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/offline.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

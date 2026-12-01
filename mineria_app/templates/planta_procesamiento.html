@@ -37,16 +37,16 @@
         </select>
         <div class="row">
             <div class="col-md-6 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" required></div>
-            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Toneladas tratadas</label><input type="number" step="0.01" min="0" name="toneladas_procesadas" id="tonLote" class="form-control"></div>
+            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Toneladas tratadas</label><input type="number" inputmode="decimal" step="0.01" min="0" name="toneladas_procesadas" id="tonLote" class="form-control"></div>
         </div>
         <div class="card bg-light border-0 p-3 mb-3"><h6 class="fw-bold mb-2"><i class="bi bi-gem me-1"></i>Ley por tonelada (llena solo las que apliquen)</h6>
             <div class="row">
-                <div class="col-md-3"><label class="form-label small fw-bold">Cobre Cu (%)</label><input type="number" step="0.0001" min="0" name="ley_cobre" class="form-control" placeholder="0.00"></div>
-                <div class="col-md-3"><label class="form-label small fw-bold">Oro Au (g/t)</label><input type="number" step="0.0001" min="0" name="ley_oro" class="form-control" placeholder="0.00"></div>
-                <div class="col-md-3"><label class="form-label small fw-bold">Plata Ag (oz/t)</label><input type="number" step="0.0001" min="0" name="ley_plata" class="form-control" placeholder="0.00"></div>
-                <div class="col-md-3"><label class="form-label small fw-bold">Zinc Zn (%)</label><input type="number" step="0.0001" min="0" name="ley_zinc" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Cobre Cu (%)</label><input type="number" inputmode="decimal" step="0.0001" min="0" name="ley_cobre" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Oro Au (g/t)</label><input type="number" inputmode="decimal" step="0.0001" min="0" name="ley_oro" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Plata Ag (oz/t)</label><input type="number" inputmode="decimal" step="0.0001" min="0" name="ley_plata" class="form-control" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label small fw-bold">Zinc Zn (%)</label><input type="number" inputmode="decimal" step="0.0001" min="0" name="ley_zinc" class="form-control" placeholder="0.00"></div>
             </div></div>
-        <label class="form-label fw-bold">Concentrado producido (TM)</label><input type="number" step="0.01" min="0" name="concentrado_producido" class="form-control" required>
+        <label class="form-label fw-bold">Concentrado producido (TM)</label><input type="number" inputmode="decimal" step="0.01" min="0" name="concentrado_producido" class="form-control" required>
     </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
 </div></div></div>
 {% endblock %}

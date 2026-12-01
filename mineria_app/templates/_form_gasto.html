@@ -1,18 +1,21 @@
 <div class="row">
+    <div class="col-md-8 mb-3"><label class="form-label fw-bold">Concepto</label>
+        <input type="text" name="concepto" class="form-control f-concepto" maxlength="200" data-sugerir="concepto"
+               placeholder="Ej: Víveres, verduras y carnes" required>
+        <small class="text-muted f-aviso">Al escribir, el sistema sugiere la categoría.</small></div>
+    <div class="col-md-4 mb-3"><label class="form-label fw-bold">Monto (S/)</label>
+        <input type="number" step="0.01" min="0" name="monto" class="form-control" placeholder="0.00" inputmode="decimal" required></div>
+</div>
+<div class="row">
     <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha</label>
         <input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
     <div class="col-md-4 mb-3"><label class="form-label fw-bold">Categoría</label>
-        <select name="id_categoria" class="form-select" required>
-            {% for c in categorias %}<option value="{{ c.id_categoria }}">{{ c.nombre }}</option>{% endfor %}
+        <select name="id_categoria" class="form-select f-cat" required>
+            {% for c in catalogo.categorias %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
         </select></div>
     <div class="col-md-4 mb-3"><label class="form-label fw-bold">Subcategoría</label>
-        <input type="text" name="subcategoria" class="form-control" list="subcategorias" placeholder="Ej: Explosivos, EPP, Víveres"></div>
-</div>
-<div class="row">
-    <div class="col-md-8 mb-3"><label class="form-label fw-bold">Concepto</label>
-        <input type="text" name="concepto" class="form-control" maxlength="200" placeholder="Ej: Víveres, verduras y carnes" required></div>
-    <div class="col-md-4 mb-3"><label class="form-label fw-bold">Monto (S/)</label>
-        <input type="number" step="0.01" min="0" name="monto" class="form-control" placeholder="0.00" required></div>
+        <input type="text" name="subcategoria" class="form-control f-sub" list="subcat_{{ prefijo }}" placeholder="Elige o escribe">
+        <datalist id="subcat_{{ prefijo }}" class="f-lista"></datalist></div>
 </div>
 <div class="row">
     <div class="col-md-4 mb-3"><label class="form-label fw-bold">Proveedor / a quién</label>

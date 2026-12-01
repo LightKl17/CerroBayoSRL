@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2 text-primary"></i>Tablero de análisis</h2>
+    <a class="btn btn-editar" href="{{ url_for('tablero.exportar', desde=f.desde, hasta=f.hasta, categoria=f.categoria or '', proveedor=f.proveedor or '') }}">
+        <i class="bi bi-filetype-csv me-1"></i>Exportar a Excel / Power BI</a>
+</div>
+
+<form method="GET" class="card border-0 shadow-sm p-3 mb-3 row g-2 flex-row align-items-end mx-0">
+    <div class="col-6 col-md-3"><label class="form-label small fw-bold">Desde</label><input type="date" name="desde" value="{{ f.desde }}" class="form-control"></div>
+    <div class="col-6 col-md-3"><label class="form-label small fw-bold">Hasta</label><input type="date" name="hasta" value="{{ f.hasta }}" class="form-control"></div>
+    <div class="col-12 col-md-4"><label class="form-label small fw-bold">Categoría</label>
+        <select name="categoria" class="form-select"><option value="">Todas</option>
+            {% for c in por_categoria|sort(attribute='nombre') %}<option value="{{ c.id }}" {{ 'selected' if f.categoria == c.id }}>{{ c.nombre }}</option>{% endfor %}</select></div>
+    {% if f.proveedor %}<input type="hidden" name="proveedor" value="{{ f.proveedor }}">{% endif %}
+    <div class="col-12 col-md-2"><button class="btn btn-crear w-100">Aplicar</button></div>
+</form>
+
+{% if nombre_cat or nombre_prov %}
+<div class="alert alert-light border py-2 small">Filtrando por
+    {% if nombre_cat %}<span class="badge bg-warning">{{ nombre_cat }}</span>{% endif %}
+    {% if nombre_prov %}<span class="badge bg-secondary">{{ nombre_prov }}</span>{% endif %}
+    · <a href="{{ url_for('tablero.modulo_tablero', desde=f.desde, hasta=f.hasta) }}">Quitar filtros</a></div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Gastos</small><h4 class="fw-bold mb-0">{{ total|soles }}</h4><small class="text-muted">{{ n }} registros</small></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Promedio por día con gasto</small><h4 class="fw-bold mb-0">{{ promedio|soles }}</h4></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Ventas</small><h4 class="fw-bold mb-0">{{ ventas|soles }}</h4>
+        <small class="text-muted">{{ "{:,.2f}".format(toneladas) }} TM producidas</small></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Adelantos recibidos</small>
+        <h4 class="fw-bold mb-0">{% for a in adelantos %}{{ 'US$' if a.moneda == 'USD' else 'S/' }} {{ "{:,.0f}".format(a.t|float) }}{{ ' · ' if not loop.last }}{% else %}—{% endfor %}</h4>
+        <small class="text-muted">{{ verificar }} gasto(s) por verificar</small></div></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-1">Gastos por categoría</h6><small class="text-muted mb-2">Toca una barra para filtrar todo el tablero.</small>
+        <div style="height: 340px;"><canvas id="gCategorias"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-2">Evolución {{ 'diaria' if por_dia else 'mensual' }} por categoría</h6>
+        <div style="height: 340px;"><canvas id="gEvolucion"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-1">Principales proveedores</h6><small class="text-muted mb-2">Toca una barra para ver solo ese proveedor.</small>
+        <div style="height: 320px;"><canvas id="gProveedores"></canvas></div></div></div>
+    <div class="col-lg-6"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-2">Subcategorías {{ ('de ' ~ nombre_cat) if nombre_cat else '' }}</h6>
+        <div style="height: 320px;"><canvas id="gSub"></canvas></div></div></div>
+    <div class="col-lg-7"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-2">Producción, ventas y gastos por mes</h6>
+        <div style="height: 300px;"><canvas id="gMensual"></canvas></div></div></div>
+    <div class="col-lg-5"><div class="card border-0 shadow-sm p-3 h-100">
+        <h6 class="fw-bold mb-2">Consumo del inventario por área</h6>
+        {% if consumo %}<div style="height: 300px;"><canvas id="gConsumo"></canvas></div>
+        {% else %}<p class="text-muted small">Aún no hay consumos registrados en este periodo.</p>{% endif %}</div></div>
+</div>
+
+<div class="card border-0 shadow-sm mt-3"><div class="card-header bg-white fw-bold">Los 15 gastos más grandes del filtro</div>
+<div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead class="table-dark"><tr><th>Fecha</th><th>Categoría</th><th>Concepto</th><th>Proveedor</th><th class="text-end">Monto</th></tr></thead>
+    <tbody>{% for g in mayores %}<tr><td>{{ g.fecha.strftime('%d/%m/%Y') }}</td><td>{{ g.categoria }}<small class="d-block text-muted">{{ g.subcategoria or '' }}</small></td>
+        <td>{{ g.concepto }}{% if g.por_verificar %} <span class="badge bg-danger">Por verificar</span>{% endif %}</td><td>{{ g.proveedor or '' }}</td>
+        <td class="text-end fw-bold">{{ g.monto|soles }}</td></tr>
+    {% else %}<tr><td colspan="5" class="text-center text-muted py-3">Sin gastos en este periodo.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+(function () {
+    if (!window.Chart) return;
+    var COLORES = ['#b87333', '#d4af37', '#8e9196', '#8a5223', '#f0d478', '#c0c0c0', '#5c3a1c', '#a3811f', '#d9a679', '#6b6e73', '#e6c76a', '#3b3f45'];
+    var soles = function (v) { return 'S/ ' + Number(v).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    Chart.defaults.plugins.tooltip.callbacks.label = function (c) {
+        var v = c.chart.options.indexAxis === 'y' ? c.parsed.x : c.parsed.y;
+        return (c.dataset.label ? c.dataset.label + ': ' : '') + (c.dataset.esTm ? v + ' TM' : soles(v));
+    };
+    // En el celular los nombres largos se acortan (el nombre completo sale al tocar la barra)
+    function corta(v) {
+        var t = this.getLabelForValue(v), max = window.innerWidth < 576 ? 16 : 30;
+        return t && t.length > max ? t.slice(0, max - 1) + '…' : t;
+    }
+    function filtrar(param, valor) {
+        var u = new URL(location.href); if (valor) u.searchParams.set(param, valor); else u.searchParams.delete(param); location.href = u.toString();
+    }
+    var cats = {{ por_categoria|tojson }}.filter(function (c) { return c.total > 0; });
+    var catSel = {{ f.categoria|tojson }};
+    new Chart(document.getElementById('gCategorias'), {
+        type: 'bar',
+        data: { labels: cats.map(function (c) { return c.nombre; }),
+                datasets: [{ data: cats.map(function (c) { return c.total; }),
+                             backgroundColor: cats.map(function (c, i) { return !catSel || catSel === c.id ? COLORES[i % COLORES.length] : '#e4e4e4'; }) }] },
+        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { x: { ticks: { callback: function (v) { return 'S/ ' + Number(v).toLocaleString('es-PE'); } } },
+                             y: { ticks: { callback: corta } } },
+                   onClick: function (e, el) { if (el.length) { var c = cats[el[0].index]; filtrar('categoria', catSel === c.id ? '' : c.id); } } }
+    });
+    var ev = {{ evolucion|tojson }};
+    new Chart(document.getElementById('gEvolucion'), {
+        type: 'bar',
+        data: { labels: ev.periodos.map(function (p) { return p.length > 7 ? p.slice(8, 10) + '/' + p.slice(5, 7) : p; }),
+                datasets: ev.series.map(function (s, i) { return { label: s.nombre, data: s.datos, backgroundColor: COLORES[i % COLORES.length] }; }) },
+        options: { maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } }
+    });
+    var provs = {{ proveedores|tojson }};
+    new Chart(document.getElementById('gProveedores'), {
+        type: 'bar',
+        data: { labels: provs.map(function (p) { return p.nombre.length > 22 ? p.nombre.slice(0, 22) + '…' : p.nombre; }),
+                datasets: [{ data: provs.map(function (p) { return p.total; }), backgroundColor: '#d4af37' }] },
+        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { y: { ticks: { callback: corta } } },
+                   onClick: function (e, el) { if (el.length && provs[el[0].index].id) filtrar('proveedor', provs[el[0].index].id); } }
+    });
+    var subs = {{ por_sub|tojson }};
+    new Chart(document.getElementById('gSub'), {
+        type: 'doughnut',
+        data: { labels: subs.map(function (s) { return s.nombre; }), datasets: [{ data: subs.map(function (s) { return s.total; }), backgroundColor: COLORES }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 12 } },
+                   tooltip: { callbacks: { label: function (c) { return c.label + ': ' + soles(c.parsed); } } } } }
+    });
+    var men = {{ mensual|tojson }};
+    new Chart(document.getElementById('gMensual'), {
+        data: { labels: men.map(function (m) { return m.mes; }),
+                datasets: [{ type: 'bar', label: 'Ventas', data: men.map(function (m) { return m.ventas; }), backgroundColor: '#d4af37', yAxisID: 'y' },
+                           { type: 'bar', label: 'Gastos', data: men.map(function (m) { return m.gastos; }), backgroundColor: '#b87333', yAxisID: 'y' },
+                           { type: 'line', label: 'Producción (TM)', data: men.map(function (m) { return m.tm; }), borderColor: '#3b3f45', yAxisID: 'y2', esTm: true, tension: .3 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+                   scales: { y: { position: 'left' }, y2: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'TM' } } } }
+    });
+    var cons = {{ consumo|tojson }}, gc = document.getElementById('gConsumo');
+    if (gc) new Chart(gc, { type: 'pie', data: { labels: cons.map(function (c) { return c.area; }), datasets: [{ data: cons.map(function (c) { return c.total; }), backgroundColor: COLORES }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' }, tooltip: { callbacks: { label: function (c) { return c.label + ': ' + soles(c.parsed); } } } } } });
+})();
+</script>
+{% endblock %}

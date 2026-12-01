@@ -8,88 +8,128 @@
     <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-plus-circle me-1"></i> Registrar compra</button>
     {% endif %}
 </div>
-<p class="small text-muted">Cada compra suma stock en Inventario (con su costo) y se anota en Gastos con su categoría. Así también se registran los insumos del comedor.</p>
+<p class="small text-muted">Una compra es un comprobante (boleta, factura o nota) con todo lo que se compró junto.
+   Cada línea suma stock en Inventario y se anota en Gastos con su categoría.</p>
 
-<div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
-<table class="table table-hover align-middle mb-0 small">
-    <thead class="table-dark"><tr><th>Fecha</th><th>Proveedor / RUC</th><th>Categoría</th><th>Descripción</th><th>Inventario</th>
-        <th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th>Comprobante</th><th></th></tr></thead>
-    <tbody>
-    {% for c in compras %}
-    <tr>
-        <td class="text-nowrap"><strong>{{ c.fecha.strftime('%d/%m/%Y') }}</strong></td>
-        <td><strong>{{ c.proveedor }}</strong><small class="d-block text-muted">RUC: {{ c.ruc or 'S/N' }}</small></td>
-        <td><span class="badge bg-warning">{{ c.categoria }}</span>{% if c.subcategoria %}<small class="d-block text-muted">{{ c.subcategoria }}</small>{% endif %}</td>
-        <td>{{ c.descripcion }}</td>
-        <td>{% if c.id_item %}{% if puede('inventario') %}<a href="{{ url_for('modulo_inventario', item=c.id_item) }}"><code>{{ c.codigo_item }}</code></a>{% else %}<code>{{ c.codigo_item }}</code>{% endif %}
-            <small class="d-block text-muted">{{ c.nombre_item }}</small>{% else %}<span class="text-muted">No ingresa</span>{% endif %}</td>
-        <td class="text-end">{{ c.cantidad }} {{ c.unidad_medida or c.unidad_item or '' }}</td>
-        <td class="text-end">{{ c.precio_unitario|soles }}</td>
-        <td class="text-end fw-bold">{{ c.total|soles }}{% if c.en_gastos %}<small class="d-block text-muted"><i class="bi bi-link-45deg"></i>en Gastos</small>{% endif %}</td>
-        <td>{{ c.tipo_comprobante or '' }} {{ c.numero_comprobante or '' }}</td>
-    <td>{{ acciones('compras', c.id_compra, 'compras') }}</td></tr>
-    {% else %}<tr><td colspan="10" class="text-center py-4 text-muted">No hay compras registradas.</td></tr>{% endfor %}
-    </tbody>
-</table></div></div></div>
+{% for d in documentos %}
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><strong>{{ d.proveedor or 'Sin proveedor' }}</strong>
+            <small class="text-muted ms-1">{{ d.fecha.strftime('%d/%m/%Y') }}{% if d.ruc %} · RUC {{ d.ruc }}{% endif %}
+            {% if d.tipo_comprobante %} · {{ d.tipo_comprobante }} {{ d.numero_comprobante or '' }}{% endif %}</small></div>
+        <span class="badge bg-warning fs-6">{{ d.total|soles }}</span>
+    </div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0 small">
+        <thead><tr><th>Descripción</th><th>Categoría</th><th>Inventario</th><th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th></th></tr></thead>
+        <tbody>
+        {% for c in d.lineas %}
+        <tr><td>{{ c.descripcion }}</td>
+            <td><span class="badge bg-warning">{{ c.categoria }}</span>{% if c.subcategoria %}<small class="d-block text-muted">{{ c.subcategoria }}</small>{% endif %}</td>
+            <td>{% if c.id_item %}{% if puede('inventario') %}<a href="{{ url_for('modulo_inventario', item=c.id_item) }}"><code>{{ c.codigo_item }}</code></a>{% else %}<code>{{ c.codigo_item }}</code>{% endif %}
+                {% else %}<span class="text-muted">No ingresa</span>{% endif %}</td>
+            <td class="text-end">{{ c.cantidad|float }} {{ c.unidad_medida or c.unidad_item or '' }}</td>
+            <td class="text-end">{{ c.precio_unitario|soles }}</td>
+            <td class="text-end fw-bold">{{ c.total|soles }}{% if c.en_gastos %}<small class="d-block text-muted"><i class="bi bi-link-45deg"></i>en Gastos</small>{% endif %}</td>
+            <td>{{ acciones('compras', c.id_compra, 'compras') }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-4 text-center text-muted">No hay compras registradas.</div>
+{% endfor %}
 
-<div class="modal fade" id="modalCompra" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable modal-lg"><div class="modal-content">
+<!-- MODAL: COMPRA CON VARIAS LÍNEAS -->
+<div class="modal fade" id="modalCompra" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable modal-xl"><div class="modal-content">
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-cart-plus me-2"></i>Registrar compra</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
-    <form method="POST"><div class="modal-body">
-        <div class="row">
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Categoría</label>
-                <select name="id_categoria" class="form-select" required>{% for c in categorias %}<option value="{{ c.id_categoria }}">{{ c.nombre }}</option>{% endfor %}</select></div>
-            <div class="col-md-4 mb-3"><label class="form-label fw-bold">Subcategoría</label>
-                <input type="text" name="subcategoria" class="form-control" list="subcatCompra" placeholder="Ej: Víveres, Explosivos, EPP">
-                <datalist id="subcatCompra">{% for s in ['Víveres', 'Abarrotes', 'Carnes', 'Verduras', 'Explosivos', 'EPP', 'Lubricantes', 'Repuestos', 'Herramientas', 'Materiales', 'Botiquín'] %}<option value="{{ s }}">{% endfor %}</datalist></div>
-        </div>
-        <div class="row">
-            <div class="col-md-6 mb-3"><label class="form-label fw-bold">Proveedor</label><input type="text" name="proveedor" id="compraProv" class="form-control" list="listaProv" required>
+    <form method="POST" id="formCompra">
+    <div class="modal-body">
+        <div class="row g-2">
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-12 col-md-4"><label class="form-label small fw-bold">Proveedor</label>
+                <input type="text" name="proveedor" id="compraProv" class="form-control" list="listaProv" placeholder="Elige o escribe" required>
                 <datalist id="listaProv">{% for p in proveedores %}<option value="{{ p.razon_social }}" data-ruc="{{ p.ruc or '' }}">{% endfor %}</datalist></div>
-            <div class="col-md-6 mb-3"><label class="form-label fw-bold">RUC del proveedor</label><input type="text" name="ruc" id="compraRuc" class="form-control" maxlength="11" pattern="(10|15|16|17|20)[0-9]{9}" placeholder="Opcional"></div>
-        </div>
-        <div class="mb-3"><label class="form-label fw-bold">Descripción</label><input type="text" name="descripcion" class="form-control" placeholder="Ej: Arroz Costeño saco 50 kg" required></div>
-
-        <div class="card bg-light border-0 p-3 mb-3">
-            <label class="form-check-label fw-bold mb-2"><input type="checkbox" name="ingresar_inventario" value="1" id="chkInv" class="form-check-input me-1" checked> Ingresar al inventario</label>
-            <div class="row" id="bloqueInv">
-                <div class="col-md-6 mb-2"><select name="id_item" id="selItem" class="form-select">
-                    <option value="nuevo">+ Nuevo insumo</option>
-                    {% for i in items %}<option value="{{ i.id_item }}" data-unidad="{{ i.unidad_medida or '' }}">{{ i.codigo_item }} · {{ i.nombre_item }} (stock {{ i.stock_actual }})</option>{% endfor %}
-                </select></div>
-                <div class="col-md-6 mb-2" id="bloqueNuevo"><input type="text" name="nuevo_item" class="form-control" placeholder="Nombre del nuevo insumo (si se deja vacío, usa la descripción)"></div>
-            </div>
-        </div>
-
-        <div class="row">
-            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Cantidad</label><input type="number" step="0.01" min="0.01" name="cantidad" class="form-control" required></div>
-            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Unidad</label>
-                <input type="text" name="unidad_medida" id="unidad" class="form-control" list="unidades" placeholder="kg, gal, und">
-                <datalist id="unidades"><option value="kg"><option value="saco"><option value="gal"><option value="litro"><option value="und"><option value="caja"><option value="balón"><option value="metro"></datalist></div>
-            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Precio unitario (S/)</label><input type="number" step="0.01" min="0" name="precio_unitario" class="form-control" required></div>
-            <div class="col-md-3 mb-3"><label class="form-label fw-bold">Comprobante</label>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold">RUC</label><input type="text" name="ruc" id="compraRuc" class="form-control" inputmode="numeric" maxlength="11" pattern="(10|15|16|17|20)[0-9]{9}" placeholder="Opcional"></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold">Comprobante</label>
                 <select name="tipo_comprobante" class="form-select"><option value="">—</option>{% for t in tipos_comprobante %}<option>{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold">N°</label><input type="text" name="numero_comprobante" class="form-control" placeholder="Ej: B001-25"></div>
         </div>
-        <div class="row align-items-center">
-            <div class="col-md-6 mb-2"><input type="text" name="numero_comprobante" class="form-control" placeholder="N° de comprobante"></div>
-            <div class="col-md-6 mb-2"><label class="form-check-label small"><input type="checkbox" name="generar_gasto" value="1" class="form-check-input me-1" checked>
-                Anotar en Gastos (desmárcalo si ya está en el cuaderno de gastos)</label></div>
+
+        <h6 class="fw-bold mt-3 mb-2">Lo que se compró</h6>
+        <p class="small text-muted mb-2">Al escribir la descripción se sugiere la categoría (puedes cambiarla). En "Inventario" elige si suma stock a un insumo.</p>
+        <div id="lineas"></div>
+        <button type="button" class="btn btn-editar btn-sm" id="btnAgregarLinea"><i class="bi bi-plus-lg me-1"></i>Agregar línea</button>
+
+        <div class="row g-2 mt-3">
+            <div class="col-md-8"><input type="text" name="observacion" class="form-control" placeholder="Observación (opcional)"></div>
+            <div class="col-md-4 pt-1"><label class="form-check-label small"><input type="checkbox" name="generar_gasto" value="1" class="form-check-input me-1" checked>
+                Anotar en Gastos</label></div>
         </div>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar compra</button></div></form>
+    <div class="modal-footer justify-content-between">
+        <div class="fw-bold fs-5">Total: S/ <span id="totalCompra">0.00</span></div>
+        <div><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-crear fw-bold px-4"><i class="bi bi-save me-1"></i>Guardar compra</button></div>
+    </div>
+    </form>
 </div></div></div>
+
+<template id="plantillaLinea">
+    <div class="linea border rounded p-2 mb-2 bg-light">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4"><label class="form-label small mb-0">Descripción</label>
+                <input type="text" name="linea_descripcion" class="form-control form-control-sm l-desc" data-sugerir="descripcion_compra" placeholder="Ej: Arroz saco 50 kg"></div>
+            <div class="col-6 col-md-2"><label class="form-label small mb-0">Categoría</label>
+                <select name="linea_categoria" class="form-select form-select-sm l-cat"><option value="">Automática</option>
+                    {% for c in catalogo.categorias %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-6 col-md-2"><label class="form-label small mb-0">Subcategoría</label>
+                <input type="text" name="linea_subcategoria" class="form-control form-control-sm l-sub" placeholder="Elige o escribe"></div>
+            <div class="col-12 col-md-4"><label class="form-label small mb-0">Inventario</label>
+                <select name="linea_item" class="form-select form-select-sm l-item">
+                    <option value="">No ingresa al inventario</option><option value="nuevo">+ Insumo nuevo (con esta descripción)</option>
+                    {% for i in items %}<option value="{{ i.id_item }}" data-unidad="{{ i.unidad_medida or '' }}">{{ i.nombre_item }} (stock {{ i.stock_actual|float }})</option>{% endfor %}
+                </select></div>
+            <div class="col-4 col-md-2"><label class="form-label small mb-0">Cantidad</label><input type="number" step="any" min="0" name="linea_cantidad" class="form-control form-control-sm l-cant" inputmode="decimal"></div>
+            <div class="col-4 col-md-2"><label class="form-label small mb-0">Unidad</label><input type="text" name="linea_unidad" class="form-control form-control-sm l-unid" data-sugerir="unidad" placeholder="kg, und"></div>
+            <div class="col-4 col-md-2"><label class="form-label small mb-0">P. unit. S/</label><input type="number" step="any" min="0" name="linea_precio" class="form-control form-control-sm l-precio" inputmode="decimal"></div>
+            <div class="col-8 col-md-4 small"><span class="text-muted l-aviso"></span></div>
+            <div class="col-4 col-md-2 text-end"><span class="fw-bold l-total">S/ 0.00</span>
+                <button type="button" class="btn btn-eliminar btn-sm ms-1 l-quitar" title="Quitar línea"><i class="bi bi-x-lg"></i></button></div>
+        </div>
+    </div>
+</template>
 {% endblock %}
+
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/categorias.js') }}"></script>
 <script>
 (function () {
-    var chk = document.getElementById('chkInv'), sel = document.getElementById('selItem');
-    function actualizar() {
-        document.getElementById('bloqueInv').style.display = chk.checked ? '' : 'none';
-        document.getElementById('bloqueNuevo').style.display = sel.value === 'nuevo' ? '' : 'none';
-        var u = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.unidad; if (u) document.getElementById('unidad').value = u;
+    var catalogo = {{ catalogo|tojson }}, reglas = Categorias.crearReglas(catalogo.reglas), n = 0;
+    var cont = document.getElementById('lineas'), tpl = document.getElementById('plantillaLinea');
+    function recalcular() {
+        var total = 0;
+        cont.querySelectorAll('.linea').forEach(function (l) {
+            var t = (parseFloat(l.querySelector('.l-cant').value) || 0) * (parseFloat(l.querySelector('.l-precio').value) || 0);
+            l.querySelector('.l-total').textContent = 'S/ ' + t.toFixed(2); total += t;
+        });
+        document.getElementById('totalCompra').textContent = total.toFixed(2);
     }
-    chk.addEventListener('change', actualizar); sel.addEventListener('change', actualizar); actualizar();
+    function agregar() {
+        var nodo = tpl.content.firstElementChild.cloneNode(true); n++;
+        var lista = document.createElement('datalist'); lista.id = 'subLinea' + n; nodo.appendChild(lista);
+        var sub = nodo.querySelector('.l-sub'); sub.setAttribute('list', lista.id);
+        var desc = nodo.querySelector('.l-desc'), cat = nodo.querySelector('.l-cat'), item = nodo.querySelector('.l-item');
+        Categorias.enlazar({ catalogo: catalogo, concepto: desc, categoria: cat, subcategoria: sub, lista: lista, aviso: nodo.querySelector('.l-aviso') });
+        item.addEventListener('change', function () { var u = item.selectedOptions[0].dataset.unidad; if (u) nodo.querySelector('.l-unid').value = u; });
+        nodo.querySelector('.l-quitar').addEventListener('click', function () { nodo.remove(); recalcular(); });
+        nodo.addEventListener('input', recalcular);
+        cont.appendChild(nodo);
+        if (window.Sugerencias) Sugerencias.activar(nodo);
+        desc.focus();
+    }
+    document.getElementById('btnAgregarLinea').addEventListener('click', agregar);
+    document.getElementById('modalCompra').addEventListener('show.bs.modal', function () { if (!cont.children.length) { agregar(); agregar(); } });
     document.getElementById('compraProv').addEventListener('change', function () {
         var o = document.querySelector('#listaProv option[value="' + this.value.replace(/"/g, '\\"') + '"]');
         if (o && o.dataset.ruc) document.getElementById('compraRuc').value = o.dataset.ruc;

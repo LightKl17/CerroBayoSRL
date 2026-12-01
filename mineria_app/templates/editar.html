@@ -20,6 +20,7 @@
             <textarea name="{{ c.col }}" class="form-control" rows="3" {{ 'required' if c.requerido }}>{{ valores[c.col] }}</textarea>
             {% else %}
             <input name="{{ c.col }}" class="form-control" value="{{ valores[c.col] }}" {{ 'required' if c.requerido }}
+                   {% if c.sugerir %}data-sugerir="{{ c.sugerir }}" autocomplete="off"{% endif %}
                    type="{{ {'number': 'number', 'int': 'number', 'date': 'date', 'time': 'time'}.get(c.tipo, 'text') }}"
                    {% if c.tipo in ('number', 'int') %}min="0" step="{{ '1' if c.tipo == 'int' else 'any' }}"{% endif %}>
             {% endif %}

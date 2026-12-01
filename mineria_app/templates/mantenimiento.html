@@ -54,10 +54,10 @@
                 <select name="tipo_mantenimiento" class="form-select"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option></select></div>
             <div class="col-6 mb-2"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
         </div>
-        <label class="form-label fw-bold">Trabajo realizado</label><input type="text" name="descripcion" class="form-control mb-2" required>
+        <label class="form-label fw-bold">Trabajo realizado</label><input type="text" name="descripcion" data-sugerir="trabajo_mant" class="form-control mb-2" required>
         <div class="row">
-            <div class="col-6 mb-2"><label class="form-label fw-bold">Costo (S/)</label><input type="number" step="0.01" min="0" name="costo" class="form-control" required></div>
-            <div class="col-6 mb-2"><label class="form-label fw-bold">Horómetro (h)</label><input type="number" step="0.1" min="0" name="horometro" class="form-control"></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Costo (S/)</label><input type="number" inputmode="decimal" step="0.01" min="0" name="costo" class="form-control" required></div>
+            <div class="col-6 mb-2"><label class="form-label fw-bold">Horómetro (h)</label><input type="number" inputmode="decimal" step="0.1" min="0" name="horometro" class="form-control"></div>
         </div>
         <label class="form-label fw-bold">Estado del equipo después</label>
         <select name="nuevo_estado" class="form-select mb-2"><option value="operativo">Operativo</option><option value="mantenimiento">Sigue en mantenimiento</option><option value="inoperativo">Inoperativo</option></select>

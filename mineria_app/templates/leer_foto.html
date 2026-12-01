@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-camera me-2 text-primary"></i>Leer foto con IA</h2>
+    <a href="{{ url_for('control.modulo_gastos') }}" class="btn btn-secondary">Volver a Gastos</a>
+</div>
+
+{% if not configurada %}
+<div class="alert alert-warning">
+    <strong>La lectura con IA todavía no está activada.</strong> El administrador debe agregar en Render → Environment la variable
+    <code>ANTHROPIC_API_KEY</code> con una clave de <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>
+    (cuenta con saldo; cuesta unos céntimos por foto). Mientras tanto, los gastos se registran a mano en Gastos.
+</div>
+{% endif %}
+
+{% if filas is none %}
+<div class="card border-0 shadow-sm p-4" style="max-width: 720px;">
+    <p class="mb-2">Toma o elige la foto de <strong>una hoja del cuaderno</strong> o de <strong>una boleta / factura</strong>.
+       La IA propone cada gasto con su fecha, monto, comprobante y categoría; tú lo revisas antes de guardar.</p>
+    <ul class="small text-muted">
+        <li>Foto de frente, con buena luz y que se vea toda la hoja.</li>
+        <li>Una hoja por foto. Las líneas tachadas no se cargan.</li>
+        <li>Si la foto tiene fecha guardada en el celular, se usa cuando una línea no dice la fecha.</li>
+        <li>Necesita internet (sin señal, guarda la foto y léela después).</li>
+    </ul>
+    <form method="POST" enctype="multipart/form-data" data-solo-online="1" id="formLeer">
+        <label class="form-label fw-bold">Foto</label>
+        <input type="file" name="foto" class="form-control mb-2" accept="image/*" required {{ 'disabled' if not configurada }}>
+        <input type="text" name="titulo" class="form-control mb-3" placeholder="Título (opcional), ej: Cuaderno gastos hoja 3">
+        <button class="btn btn-crear fw-bold" {{ 'disabled' if not configurada }} id="btnLeer"><i class="bi bi-magic me-1"></i>Leer foto</button>
+        <span class="small text-muted ms-2 d-none" id="leyendo"><span class="spinner-border spinner-border-sm me-1"></span>Leyendo la foto, puede tardar hasta un minuto…</span>
+    </form>
+</div>
+{% else %}
+<div class="alert alert-light border small">
+    Documento: <strong>{{ tipo_documento or '—' }}</strong>{% if fecha_foto %} · Foto tomada el {{ fecha_foto.strftime('%d/%m/%Y') }}{% endif %}.
+    {% if notas %}<br><strong>Notas de la IA:</strong> {{ notas }}{% endif %}
+    <br>Revisa cada fila. <strong>Gris</strong> = parece ya registrada (viene sin marcar). <strong>Amarillo</strong> = algo dudoso o parecido a otro registro (queda «por verificar»).
+</div>
+<form method="POST" action="{{ url_for('lectura.guardar_lectura') }}">
+    <input type="hidden" name="id_respaldo" value="{{ id_respaldo }}">
+    {% for f in filas %}
+    {% set i = loop.index0 %}
+    <div class="card border-0 shadow-sm mb-2 {{ 'bg-light text-muted' if f.duplicado else ('border-start border-4 border-warning' if f.dudoso else '') }}">
+        <div class="card-body p-2">
+            <div class="row g-2 align-items-end fila-ia">
+                <div class="col-12 col-md-3"><label class="form-check-label fw-bold small">
+                    <input type="checkbox" name="incluir" value="{{ i }}" class="form-check-input me-1" {{ 'checked' if f.incluir }}> Guardar fila {{ i + 1 }}</label>
+                    {% if f.duplicado %}<small class="d-block text-danger fw-bold"><i class="bi bi-exclamation-octagon"></i> {{ f.duplicado }}. Viene sin marcar.</small>{% endif %}
+                    {% if f.posible %}<small class="d-block text-warning-emphasis fw-bold"><i class="bi bi-exclamation-triangle"></i> Posible repetido: {{ f.posible }}. Revísalo.</small>{% endif %}
+                    {% if f.nota %}<small class="d-block text-muted">{{ f.nota }}</small>{% endif %}</div>
+                <div class="col-6 col-md-2"><label class="small mb-0">Fecha</label><input type="date" name="fecha" value="{{ f.fecha }}" class="form-control form-control-sm" required></div>
+                <div class="col-6 col-md-2"><label class="small mb-0">Monto S/</label><input type="number" step="any" min="0" inputmode="decimal" name="monto" value="{{ f.monto if f.monto is not none else '' }}" class="form-control form-control-sm"></div>
+                <div class="col-12 col-md-5"><label class="small mb-0">Concepto</label><input type="text" name="concepto" value="{{ f.concepto }}" class="form-control form-control-sm i-concepto" data-sugerir="concepto"></div>
+                <div class="col-6 col-md-3"><label class="small mb-0">Categoría</label>
+                    <select name="id_categoria" class="form-select form-select-sm i-cat">{% for c in catalogo.categorias %}<option value="{{ c.id }}" {{ 'selected' if c.id == f.id_categoria }}>{{ c.nombre }}</option>{% endfor %}</select></div>
+                <div class="col-6 col-md-2"><label class="small mb-0">Subcategoría</label><input type="text" name="subcategoria" value="{{ f.subcategoria }}" class="form-control form-control-sm i-sub" list="subIA{{ i }}"><datalist id="subIA{{ i }}" class="i-lista"></datalist></div>
+                <div class="col-12 col-md-3"><label class="small mb-0">Proveedor</label><input type="text" name="proveedor" value="{{ f.proveedor or '' }}" class="form-control form-control-sm" data-sugerir="proveedor"></div>
+                <div class="col-6 col-md-2"><label class="small mb-0">Comprobante</label>
+                    <select name="tipo_comprobante" class="form-select form-select-sm"><option value="">—</option>{% for t in tipos_comprobante %}<option {{ 'selected' if t == f.tipo_comprobante }}>{{ t }}</option>{% endfor %}</select></div>
+                <div class="col-6 col-md-2"><label class="small mb-0">N°</label><input type="text" name="numero_comprobante" value="{{ f.numero_comprobante or '' }}" class="form-control form-control-sm"></div>
+                <div class="col-6 col-md-2"><label class="small mb-0">¿Por verificar?</label>
+                    <select name="verificar" class="form-select form-select-sm"><option value="0">No</option><option value="1" {{ 'selected' if f.dudoso }}>Sí</option></select></div>
+                <input type="hidden" name="nota" value="{{ ('Leído con IA. ' ~ f.nota) if f.nota else 'Leído con IA.' }}">
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    <div class="sticky-bottom bg-white border-top py-2 d-flex justify-content-between align-items-center" style="bottom: 0;">
+        <span class="small text-muted">{{ filas|length }} fila(s) leídas</span>
+        <button class="btn btn-crear fw-bold px-4"><i class="bi bi-save me-1"></i>Guardar gastos marcados</button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/categorias.js') }}"></script>
+<script>
+(function () {
+    var catalogo = {{ catalogo|tojson }};
+    document.querySelectorAll('.fila-ia').forEach(function (fila) {
+        var cat = fila.querySelector('.i-cat');
+        Categorias.llenarSubcategorias(fila.querySelector('.i-lista'), catalogo, cat.value);
+        cat.addEventListener('change', function () { Categorias.llenarSubcategorias(fila.querySelector('.i-lista'), catalogo, cat.value); });
+    });
+    var f = document.getElementById('formLeer');
+    if (f) f.addEventListener('submit', function () { document.getElementById('btnLeer').disabled = true; document.getElementById('leyendo').classList.remove('d-none'); });
+})();
+</script>
+{% endblock %}

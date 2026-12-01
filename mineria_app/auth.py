@@ -29,6 +29,7 @@ def login():
 
         # Compara la contraseña ingresada con el hash encriptado
         if user and check_password_hash(user['password_hash'], password):
+            session.permanent = True
             session['user_id'] = user['id_usuario']
             session['username'] = user['username']
             session['id_empleado'] = user['id_empleado']

@@ -1,16 +1,23 @@
 import os
 import secrets
-from datetime import date
+from datetime import date, timedelta
 from flask import Flask, render_template, session, redirect, url_for, flash, request
 from config import get_db_connection
 from auth import auth_bp
 from control_gastos import control_bp
 from edicion import edicion_bp
+from sugerencias import sugerencias_bp
+from limpieza import limpieza_bp
+from tablero import tablero_bp
+from lectura_ia import lectura_bp
+from offline import offline_bp
 from decoradores import login_required, requerir_permiso, tiene_permiso, registrar_auditoria
 from verificaciones import ejecutar_verificaciones
 from helpers import (obtener_menu_agrupado, a_numero, periodo_actual, periodo_con_datos, periodo_valido, ruc_valido,
                      ingresar_a_inventario, registrar_consumo, crear_gasto, obtener_cliente, obtener_proveedor,
-                     TIPOS_COMPROBANTE)
+                     TIPOS_COMPROBANTE, limpiar_texto, oracion, mayusculas, placa_estandar, clave_texto,
+                     sugerir_categoria, obtener_subcategoria, catalogo_categorias, nombre_persona, solo_dni,
+                     nombre_proveedor, solo_digitos)
 
 app = Flask(__name__)
 # Clave secreta para firmar las cookies de sesión: se lee del archivo .env o del servicio.
@@ -18,10 +25,17 @@ app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 if not os.environ.get('SECRET_KEY'):
     print('AVISO: falta SECRET_KEY en .env; se usa una clave temporal (las sesiones se cierran al reiniciar).')
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024   # fotos de hasta 10 MB
+# La sesión dura 30 días: así se puede seguir registrando en la mina aunque no haya señal.
+app.permanent_session_lifetime = timedelta(days=30)
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(control_bp)
 app.register_blueprint(edicion_bp)
+app.register_blueprint(sugerencias_bp)
+app.register_blueprint(limpieza_bp)
+app.register_blueprint(tablero_bp)
+app.register_blueprint(lectura_bp)
+app.register_blueprint(offline_bp)   # debe ir antes del registro de auditoría
 
 DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
@@ -332,16 +346,16 @@ def modulo_procesamiento():
                 raise ValueError('La producción elegida no existe.')
             if tm_procesadas <= 0 or tm_procesadas > float(prod['disponible']):
                 raise ValueError(f"Solo quedan {prod['disponible']} TM por procesar de esa producción.")
-            lote = request.form.get('lote_origen') or f"{prod['zona']} {prod['fecha'].strftime('%d/%m/%Y')} ({prod['turno']})"
+            lote = oracion(request.form.get('lote_origen')) or f"{prod['zona']} {prod['fecha'].strftime('%d/%m/%Y')} ({prod['turno']})"
             cur.execute("""
                 INSERT INTO procesamiento (planta_concentradora, lote_origen, fecha, tm_procesadas,
                                            concentrado_kg, costo_maquila, id_produccion)
                 VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id_procesamiento;
-            """, (request.form.get('planta_concentradora'), lote, request.form.get('fecha'), tm_procesadas,
+            """, (oracion(request.form.get('planta_concentradora')), lote, request.form.get('fecha'), tm_procesadas,
                   concentrado_kg, costo_maquila, id_produccion))
             id_proc = cur.fetchone()['id_procesamiento']
             if costo_maquila > 0:
-                crear_gasto(cur, request.form.get('fecha'), 'OPE', f'Maquila lote {lote}', costo_maquila,
+                crear_gasto(cur, request.form.get('fecha'), 'PLANTA', f'Maquila lote {lote}', costo_maquila,
                             session.get('user_id'), subcategoria='Maquila',
                             proveedor=request.form.get('planta_concentradora'), origen='maquila',
                             id_procesamiento=id_proc)
@@ -451,7 +465,7 @@ def modulo_alimentacion():
                 INSERT INTO alimentacion (fecha, tipo_comida, cantidad_personas, costo, id_responsable, menu)
                 VALUES (%s, %s, %s, 0, %s, %s) RETURNING id_alimentacion;
             """, (fecha, request.form.get('tipo_comida'), request.form.get('cantidad_personas') or 0,
-                  request.form.get('id_responsable') or None, request.form.get('menu') or None))
+                  request.form.get('id_responsable') or None, oracion(request.form.get('menu'))))
             id_alim = cur.fetchone()['id_alimentacion']
 
             for n in range(1, 5):
@@ -536,7 +550,7 @@ def modulo_ventas():
                 raise ValueError('El precio por TM debe ser mayor que cero.')
             if not ruc_valido(ruc):
                 raise ValueError('El RUC del cliente debe tener 11 dígitos (empieza en 10 o 20).')
-            cliente = request.form.get('cliente', '').strip()
+            cliente = mayusculas(request.form.get('cliente'))
             if not cliente:
                 raise ValueError('Escribe el nombre o razón social del cliente.')
             id_cliente = obtener_cliente(cur, cliente, ruc)
@@ -547,8 +561,9 @@ def modulo_ventas():
             """, (request.form.get('fecha'), cliente, ruc, request.form.get('mineral'),
                   toneladas, precio_tm, round(toneladas * precio_tm, 2), id_proc,
                   request.form.get('fecha_transporte') or request.form.get('fecha'),
-                  request.form.get('punto_partida'), request.form.get('punto_llegada'),
-                  request.form.get('placa'), request.form.get('chofer'), session.get('user_id'), id_cliente))
+                  oracion(request.form.get('punto_partida')), oracion(request.form.get('punto_llegada')),
+                  placa_estandar(request.form.get('placa')), nombre_persona(request.form.get('chofer')),
+                  session.get('user_id'), id_cliente))
             conn.commit()
             flash('Venta registrada. Ahora emite su guía de remisión y su factura.', 'success')
         except Exception as e:
@@ -593,8 +608,8 @@ def modulo_empleados():
                 INSERT INTO empleados (dni, nombres, apellidos, cargo, salario_base, sistema_pension, afp_nombre,
                                        id_rol, estado, con_seguro)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'activo', %s);
-            """, (request.form.get('dni'), request.form.get('nombres'), request.form.get('apellidos'),
-                  request.form.get('cargo'), request.form.get('salario_base'), sistema_pension,
+            """, (solo_dni(request.form.get('dni')), nombre_persona(request.form.get('nombres')), nombre_persona(request.form.get('apellidos')),
+                  oracion(request.form.get('cargo')), request.form.get('salario_base'), sistema_pension,
                   request.form.get('afp_nombre') if sistema_pension == 'afp' else None,
                   request.form.get('id_rol') or None, bool(request.form.get('con_seguro'))))
             conn.commit()
@@ -633,8 +648,8 @@ def editar_empleado():
             SET dni = %s, nombres = %s, apellidos = %s, cargo = %s, salario_base = %s,
                 sistema_pension = %s, afp_nombre = %s, estado = %s, id_rol = %s, con_seguro = %s
             WHERE id_empleado = %s;
-        """, (request.form.get('dni'), request.form.get('nombres'), request.form.get('apellidos'),
-              request.form.get('cargo'), request.form.get('salario_base'), sistema_pension,
+        """, (solo_dni(request.form.get('dni')), nombre_persona(request.form.get('nombres')),
+              nombre_persona(request.form.get('apellidos')), oracion(request.form.get('cargo')), request.form.get('salario_base'), sistema_pension,
               request.form.get('afp_nombre') if sistema_pension == 'afp' else None,
               request.form.get('estado'), request.form.get('id_rol') or None,
               bool(request.form.get('con_seguro')), request.form.get('id_empleado')))
@@ -655,74 +670,108 @@ def editar_empleado():
 @login_required
 @requerir_permiso('compras', 'puede_ver')
 def modulo_compras():
+    """Una compra = un comprobante con una o varias líneas (cada línea va a Inventario y a Gastos)."""
     conn = get_db_connection()
     cur = conn.cursor()
 
     if request.method == 'POST':
         try:
             fecha = request.form.get('fecha')
-            cantidad = a_numero(request.form.get('cantidad'))
-            precio_unitario = a_numero(request.form.get('precio_unitario'))
-            ruc = (request.form.get('ruc') or '').strip()
-            if cantidad <= 0 or precio_unitario < 0:
-                raise ValueError('Revisa la cantidad y el precio.')
+            ruc = solo_digitos(request.form.get('ruc'))
+            if not fecha:
+                raise ValueError('Indica la fecha de la compra.')
+            if not mayusculas(request.form.get('proveedor')):
+                raise ValueError('Escribe el proveedor.')
             if ruc and not ruc_valido(ruc):
                 raise ValueError('El RUC del proveedor debe tener 11 dígitos.')
-            cur.execute("SELECT id_categoria, codigo, nombre FROM categorias_gasto WHERE id_categoria = %s;",
-                        (request.form.get('id_categoria'),))
-            cat = cur.fetchone()
-            if not cat:
-                raise ValueError('Elige una categoría.')
-
-            id_item = None
-            if request.form.get('ingresar_inventario'):
-                opcion = request.form.get('id_item')
-                if opcion == 'nuevo':
-                    nombre = (request.form.get('nuevo_item') or request.form.get('descripcion') or '').strip()
-                    if not nombre:
-                        raise ValueError('Escribe el nombre del nuevo insumo.')
-                    cur.execute("SELECT COALESCE(MAX(id_item), 0) + 1 AS n FROM inventario;")
-                    codigo = f"INV-{cur.fetchone()['n']:04d}"
-                    cur.execute("""
-                        INSERT INTO inventario (codigo_item, nombre_item, categoria, stock_actual, unidad_medida)
-                        VALUES (%s, %s, %s, 0, %s) RETURNING id_item;
-                    """, (codigo, nombre, request.form.get('subcategoria') or cat['nombre'],
-                          request.form.get('unidad_medida') or 'unidad'))
-                    id_item = cur.fetchone()['id_item']
-                elif opcion:
-                    id_item = int(opcion)
-                else:
-                    raise ValueError('Elige el insumo de inventario o "nuevo insumo".')
-
-            total = round(cantidad * precio_unitario, 2)
-            if not (request.form.get('proveedor') or '').strip():
-                raise ValueError('Escribe el proveedor.')
             id_proveedor = obtener_proveedor(cur, request.form.get('proveedor'), ruc)
-            cur.execute("""
-                INSERT INTO compras (fecha, proveedor, ruc, categoria, descripcion, cantidad, precio_unitario, total,
-                                     id_usuario, id_item, id_categoria, subcategoria, unidad_medida,
-                                     tipo_comprobante, numero_comprobante, id_proveedor)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_compra;
-            """, (fecha, request.form.get('proveedor'), ruc or None, cat['nombre'], request.form.get('descripcion'),
-                  cantidad, precio_unitario, total, session.get('user_id'), id_item, cat['id_categoria'],
-                  request.form.get('subcategoria') or None, request.form.get('unidad_medida') or None,
-                  request.form.get('tipo_comprobante') or None, request.form.get('numero_comprobante') or None,
-                  id_proveedor))
-            id_compra = cur.fetchone()['id_compra']
+            proveedor = nombre_proveedor(cur, id_proveedor)
+            tipo_comp = request.form.get('tipo_comprobante') or None
+            num_comp = mayusculas(request.form.get('numero_comprobante'))
+            generar_gasto = bool(request.form.get('generar_gasto'))
 
-            if id_item:
-                ingresar_a_inventario(cur, id_item, cantidad, precio_unitario)
-            if request.form.get('generar_gasto'):
-                crear_gasto(cur, fecha, None, request.form.get('descripcion') or 'Compra', total, session.get('user_id'),
-                            subcategoria=request.form.get('subcategoria') or None,
-                            proveedor=request.form.get('proveedor'),
-                            tipo_comprobante=request.form.get('tipo_comprobante') or None,
-                            numero_comprobante=request.form.get('numero_comprobante') or None,
-                            origen='compra', id_compra=id_compra, id_categoria=cat['id_categoria'],
-                            id_proveedor=id_proveedor)
+            desc = request.form.getlist('linea_descripcion')
+            cats = request.form.getlist('linea_categoria')
+            subs = request.form.getlist('linea_subcategoria')
+            items = request.form.getlist('linea_item')
+            cants = request.form.getlist('linea_cantidad')
+            unids = request.form.getlist('linea_unidad')
+            precios = request.form.getlist('linea_precio')
+            lineas = []
+            for n in range(len(desc)):
+                if not limpiar_texto(desc[n]) and not a_numero(cants[n] if n < len(cants) else 0):
+                    continue                     # línea vacía: se ignora
+                cantidad = a_numero(cants[n] if n < len(cants) else '')
+                precio = a_numero(precios[n] if n < len(precios) else '', -1)
+                if not limpiar_texto(desc[n]):
+                    raise ValueError(f'Línea {n + 1}: escribe qué se compró.')
+                if cantidad <= 0 or precio < 0:
+                    raise ValueError(f'Línea {n + 1} ({desc[n]}): revisa la cantidad y el precio.')
+                lineas.append((oracion(desc[n]), cats[n] if n < len(cats) else '', subs[n] if n < len(subs) else '',
+                               items[n] if n < len(items) else '', cantidad,
+                               limpiar_texto(unids[n] if n < len(unids) else '') or 'und', precio))
+            if not lineas:
+                raise ValueError('Agrega al menos una línea con lo que se compró.')
+
+            cur.execute("""
+                INSERT INTO compras_documentos (fecha, id_proveedor, proveedor, ruc, tipo_comprobante, numero_comprobante,
+                                                observacion, id_usuario)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_documento;
+            """, (fecha, id_proveedor, proveedor, ruc, tipo_comp, num_comp,
+                  oracion(request.form.get('observacion')), session.get('user_id')))
+            id_doc = cur.fetchone()['id_documento']
+
+            total_doc = 0.0
+            for n, (descripcion, id_cat, sub, opcion_item, cantidad, unidad, precio) in enumerate(lineas, 1):
+                if not id_cat:
+                    codigo, sub_sug = sugerir_categoria(descripcion)
+                    cur.execute("SELECT id_categoria FROM categorias_gasto WHERE codigo = %s;", (codigo or 'OPE',))
+                    id_cat = cur.fetchone()['id_categoria']
+                    sub = sub or sub_sug
+                cur.execute("SELECT id_categoria, nombre FROM categorias_gasto WHERE id_categoria = %s;", (id_cat,))
+                cat = cur.fetchone()
+                if not cat:
+                    raise ValueError(f'Línea {n}: categoría no válida.')
+                id_sub, sub = obtener_subcategoria(cur, cat['id_categoria'], sub, descripcion)
+
+                id_item = None
+                if opcion_item == 'nuevo':
+                    # Insumo nuevo: si ya existe uno con el mismo nombre (sin importar tildes o mayúsculas) se usa ese
+                    clave = clave_texto(descripcion)
+                    cur.execute("SELECT id_item FROM inventario WHERE clave = %s;", (clave,))
+                    fila = cur.fetchone()
+                    if fila:
+                        id_item = fila['id_item']
+                    else:
+                        cur.execute("SELECT COALESCE(MAX(id_item), 0) + 1 AS n FROM inventario;")
+                        codigo_item = f"INV-{cur.fetchone()['n']:04d}"
+                        cur.execute("""
+                            INSERT INTO inventario (codigo_item, nombre_item, categoria, stock_actual, unidad_medida, clave)
+                            VALUES (%s, %s, %s, 0, %s, %s) RETURNING id_item;
+                        """, (codigo_item, descripcion, sub or cat['nombre'], unidad, clave))
+                        id_item = cur.fetchone()['id_item']
+                elif opcion_item:
+                    id_item = int(opcion_item)
+
+                total = round(cantidad * precio, 2)
+                total_doc += total
+                cur.execute("""
+                    INSERT INTO compras (fecha, proveedor, ruc, categoria, descripcion, cantidad, precio_unitario, total,
+                                         id_usuario, id_item, id_categoria, subcategoria, unidad_medida,
+                                         tipo_comprobante, numero_comprobante, id_proveedor, id_subcategoria, id_documento)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_compra;
+                """, (fecha, proveedor, ruc, cat['nombre'], descripcion, cantidad, precio, total, session.get('user_id'),
+                      id_item, cat['id_categoria'], sub, unidad, tipo_comp, num_comp, id_proveedor, id_sub, id_doc))
+                id_compra = cur.fetchone()['id_compra']
+                if id_item:
+                    ingresar_a_inventario(cur, id_item, cantidad, precio)
+                if generar_gasto:
+                    crear_gasto(cur, fecha, None, descripcion, total, session.get('user_id'), subcategoria=sub,
+                                proveedor=proveedor, tipo_comprobante=tipo_comp, numero_comprobante=num_comp,
+                                origen='compra', id_compra=id_compra, id_categoria=cat['id_categoria'],
+                                id_proveedor=id_proveedor)
             conn.commit()
-            extra = ' e ingresada al inventario' if id_item else ''
-            flash(f'Compra registrada{extra} (S/ {total:,.2f}).', 'success')
+            flash(f'Compra guardada: {len(lineas)} línea(s) de {proveedor}, total S/ {total_doc:,.2f}.', 'success')
         except Exception as e:
             conn.rollback()
             flash(f'Error al registrar la compra: {e}', 'danger')
@@ -734,19 +783,29 @@ def modulo_compras():
         SELECT c.*, i.codigo_item, i.nombre_item, i.unidad_medida AS unidad_item,
                EXISTS (SELECT 1 FROM gastos g WHERE g.id_compra = c.id_compra) AS en_gastos
         FROM compras c LEFT JOIN inventario i ON i.id_item = c.id_item
-        ORDER BY c.fecha DESC, c.id_compra DESC;
+        ORDER BY c.fecha DESC, COALESCE(c.id_documento, 0) DESC, c.id_compra;
     """)
-    compras = cur.fetchall()
-    cur.execute("SELECT id_categoria, nombre FROM categorias_gasto WHERE activo ORDER BY orden;")
-    categorias = cur.fetchall()
+    lineas = cur.fetchall()
+    # Agrupa las líneas por comprobante (las compras antiguas quedan como documentos de una línea)
+    documentos, por_doc = [], {}
+    for l in lineas:
+        clave = ('d', l['id_documento']) if l['id_documento'] else ('c', l['id_compra'])
+        if clave not in por_doc:
+            por_doc[clave] = {'fecha': l['fecha'], 'proveedor': l['proveedor'], 'ruc': l['ruc'],
+                              'tipo_comprobante': l['tipo_comprobante'], 'numero_comprobante': l['numero_comprobante'],
+                              'lineas': [], 'total': 0.0}
+            documentos.append(por_doc[clave])
+        por_doc[clave]['lineas'].append(l)
+        por_doc[clave]['total'] += float(l['total'] or 0)
+    catalogo = catalogo_categorias(cur)
     cur.execute("SELECT id_item, codigo_item, nombre_item, unidad_medida, stock_actual FROM inventario ORDER BY nombre_item;")
     items = cur.fetchall()
     cur.execute("SELECT razon_social, ruc FROM catalogo_proveedores ORDER BY razon_social;")
     proveedores = cur.fetchall()
     cur.close()
     conn.close()
-    return render_template('compras.html', compras=compras, categorias=categorias, items=items, proveedores=proveedores,
-                           tipos_comprobante=TIPOS_COMPROBANTE, hoy=date.today().isoformat())
+    return render_template('compras.html', documentos=documentos, catalogo=catalogo, items=items,
+                           proveedores=proveedores, tipos_comprobante=TIPOS_COMPROBANTE, hoy=date.today().isoformat())
 
 
 # ---------------------------------------------------------------------
@@ -764,7 +823,7 @@ def modulo_maquinaria():
             cur.execute("""
                 INSERT INTO maquinaria (codigo, nombre, tipo, horometro_actual, estado, fecha_ultimo_mantenimiento)
                 VALUES (%s, %s, %s, %s, %s, NULL);
-            """, (request.form.get('codigo'), request.form.get('nombre'), request.form.get('tipo'),
+            """, (mayusculas(request.form.get('codigo')), oracion(request.form.get('nombre')), request.form.get('tipo'),
                   a_numero(request.form.get('horometro_actual')), request.form.get('estado')))
             conn.commit()
             msg = 'Equipo registrado correctamente.'
@@ -809,7 +868,7 @@ def modulo_voladuras():
             disparados = int(request.form.get('taladros_disparados') or 0)
             if disparados > perforados:
                 raise ValueError('No pueden dispararse más taladros de los perforados.')
-            labor = (request.form.get('labor') or '').strip()
+            labor = oracion(request.form.get('labor')) or ''
             fecha = request.form.get('fecha')
             cur.execute("""
                 INSERT INTO voladuras (fecha, labor_zona, taladros_perforados, taladros_disparados, tonelaje_estimado,
@@ -945,7 +1004,7 @@ def modulo_facturacion():
             cur.execute("""
                 INSERT INTO facturacion (numero_factura, cliente, ruc, fecha, monto_total, id_venta)
                 VALUES (%s, %s, %s, %s, %s, %s);
-            """, (request.form.get('numero_factura', '').strip(), venta['cliente'], ruc,
+            """, (mayusculas(request.form.get('numero_factura')), venta['cliente'], ruc,
                   request.form.get('fecha') or venta['fecha'], venta['total'], id_venta))
             conn.commit()
             flash(f"Factura {request.form.get('numero_factura')} emitida para {venta['cliente']}.", 'success')
@@ -1001,7 +1060,7 @@ def modulo_mantenimiento():
             cur.execute("""
                 INSERT INTO mantenimiento (equipo, tipo_mantenimiento, descripcion, costo, fecha, id_maquinaria, horometro)
                 VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id_mantenimiento;
-            """, (equipo, request.form.get('tipo_mantenimiento'), request.form.get('descripcion'), costo, fecha,
+            """, (equipo, request.form.get('tipo_mantenimiento'), oracion(request.form.get('descripcion')), costo, fecha,
                   id_maq, horometro))
             id_mant = cur.fetchone()['id_mantenimiento']
             cur.execute("""
@@ -1012,8 +1071,10 @@ def modulo_mantenimiento():
                 WHERE id_maquinaria = %s;
             """, (nuevo_estado, fecha, fecha, horometro, id_maq))
             if costo > 0 and request.form.get('generar_gasto'):
-                crear_gasto(cur, fecha, 'OPE', f"Mantenimiento {request.form.get('tipo_mantenimiento')}: {equipo}",
-                            costo, session.get('user_id'), subcategoria='Reparaciones', origen='mantenimiento',
+                sub = sugerir_categoria(f"reparacion {equipo}")
+                crear_gasto(cur, fecha, 'MANT', f"Mantenimiento {request.form.get('tipo_mantenimiento')}: {equipo}",
+                            costo, session.get('user_id'), subcategoria=sub[1] if sub[0] == 'MANT' else 'Mecánico',
+                            origen='mantenimiento',
                             id_mantenimiento=id_mant)
             conn.commit()
             flash(f'Mantenimiento registrado para {equipo}. Estado del equipo: {nuevo_estado}.', 'success')
@@ -1055,15 +1116,21 @@ def modulo_inventario():
 
     if request.method == 'POST':
         try:
+            nombre = oracion(request.form.get('nombre_item'))
+            cur.execute("SELECT codigo_item FROM inventario WHERE clave = %s;", (clave_texto(nombre),))
+            ya = cur.fetchone()
+            if ya:
+                raise ValueError(f'Ya existe ese insumo ({ya["codigo_item"]}). Para sumar stock registra una compra.')
             cur.execute("SELECT COALESCE(MAX(id_item), 0) + 1 AS n FROM inventario;")
             codigo = f"INV-{cur.fetchone()['n']:04d}"
             cur.execute("""
                 INSERT INTO inventario (codigo_item, nombre_item, categoria, stock_actual, unidad_medida,
-                                        costo_unitario, stock_minimo)
-                VALUES (%s, %s, %s, %s, %s, %s, %s);
-            """, (codigo, request.form.get('nombre_item'), request.form.get('categoria'),
-                  a_numero(request.form.get('stock_actual')), request.form.get('unidad_medida'),
-                  a_numero(request.form.get('costo_unitario')), a_numero(request.form.get('stock_minimo'))))
+                                        costo_unitario, stock_minimo, clave)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
+            """, (codigo, nombre, oracion(request.form.get('categoria')),
+                  a_numero(request.form.get('stock_actual')), limpiar_texto(request.form.get('unidad_medida')),
+                  a_numero(request.form.get('costo_unitario')), a_numero(request.form.get('stock_minimo')),
+                  clave_texto(nombre)))
             conn.commit()
             flash(f'Ítem {codigo} agregado al inventario.', 'success')
         except Exception as e:
@@ -1258,7 +1325,7 @@ def modulo_seguridad():
                 INSERT INTO seguridad_incidentes (fecha, tipo, descripcion, nivel_riesgo, id_zona, id_empleado,
                                                   id_maquinaria, id_usuario)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s);
-            """, (request.form.get('fecha'), request.form.get('tipo'), request.form.get('descripcion'),
+            """, (request.form.get('fecha'), request.form.get('tipo'), oracion(request.form.get('descripcion')),
                   request.form.get('nivel_riesgo'), request.form.get('id_zona'),
                   request.form.get('id_empleado') or None, request.form.get('id_maquinaria') or None,
                   session.get('user_id')))
@@ -1312,7 +1379,7 @@ def modulo_guias_remision():
             ya = cur.fetchone()
             if ya:
                 raise ValueError(f"Esa venta ya tiene la guía {ya['numero_guia']}.")
-            numero = request.form.get('numero_guia', '').strip()
+            numero = mayusculas(request.form.get('numero_guia')) or ''
             if not numero:
                 raise ValueError('Escribe el número de guía.')
             if not request.form.get('fecha_traslado'):
@@ -1324,11 +1391,11 @@ def modulo_guias_remision():
                                             motivo_traslado, placa, chofer)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
             """, (numero, request.form.get('fecha_traslado'), venta['cliente'], venta['ruc_cliente'],
-                  request.form.get('punto_partida') or venta['punto_partida'],
-                  request.form.get('punto_llegada') or venta['punto_llegada'],
+                  oracion(request.form.get('punto_partida')) or venta['punto_partida'],
+                  oracion(request.form.get('punto_llegada')) or venta['punto_llegada'],
                   round(toneladas * 1000, 2), toneladas, id_venta, venta['mineral'],
-                  request.form.get('motivo_traslado') or 'Venta', request.form.get('placa') or venta['placa'],
-                  request.form.get('chofer') or venta['chofer']))
+                  request.form.get('motivo_traslado') or 'Venta', placa_estandar(request.form.get('placa')) or venta['placa'],
+                  nombre_persona(request.form.get('chofer')) or venta['chofer']))
             cur.execute("UPDATE ventas SET guia_remision = %s WHERE id_venta = %s;", (numero, id_venta))
             conn.commit()
             flash(f'Guía de remisión {numero} emitida ({toneladas} TM para {venta["cliente"]}).', 'success')

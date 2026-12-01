@@ -101,6 +101,20 @@ VERIFICACIONES = [
         SELECT COUNT(*) FROM presupuestos p
         WHERE p.monto > 0 AND p.monto < (SELECT COALESCE(SUM(g.monto), 0) FROM gastos g
                                          WHERE g.id_categoria = p.id_categoria AND TO_CHAR(g.fecha, 'YYYY-MM') = p.periodo)"""),
+    ('Datos limpios', 'error', 'Gastos sin subcategoría', "SELECT COUNT(*) FROM gastos WHERE id_subcategoria IS NULL"),
+    ('Datos limpios', 'error', 'Gastos cuya subcategoría es de otra categoría', """
+        SELECT COUNT(*) FROM gastos g JOIN subcategorias_gasto s ON s.id_subcategoria = g.id_subcategoria
+        WHERE s.id_categoria <> g.id_categoria"""),
+    ('Datos limpios', 'error', 'Proveedores repetidos (mismo nombre escrito distinto)', """
+        SELECT COUNT(*) FROM (SELECT clave FROM catalogo_proveedores WHERE clave IS NOT NULL GROUP BY clave HAVING COUNT(*) > 1) x"""),
+    ('Datos limpios', 'aviso', 'Insumos repetidos (mismo nombre escrito distinto)', """
+        SELECT COUNT(*) FROM (SELECT clave FROM inventario WHERE clave IS NOT NULL GROUP BY clave HAVING COUNT(*) > 1) x"""),
+    ('Datos limpios', 'error', 'Compras sin comprobante general', "SELECT COUNT(*) FROM compras WHERE id_documento IS NULL"),
+    ('Datos limpios', 'aviso', 'Posibles gastos repetidos (mismo día y monto, o mismo comprobante)', """
+        SELECT COUNT(*) FROM gastos a JOIN gastos b ON a.id_gasto < b.id_gasto
+        WHERE (a.fecha = b.fecha AND a.monto = b.monto AND fn_clave(a.concepto) = fn_clave(b.concepto))
+           OR (a.numero_comprobante IS NOT NULL AND UPPER(a.numero_comprobante) = UPPER(b.numero_comprobante)
+               AND a.monto = b.monto)"""),
 ]
 
 

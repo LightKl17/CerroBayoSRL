@@ -1,6 +1,6 @@
 # Diagrama de relaciones de la base de datos
 
-32 tablas y 50 relaciones (claves foráneas). Generado desde la base real después de `schema.sql` + `migracion_v2.sql`. Se ve como diagrama en GitHub o en https://mermaid.live
+35 tablas y 58 relaciones (claves foráneas). Generado desde la base real después de `schema.sql` + `migracion_v2.sql` + `migracion_v3.sql`. Se ve como diagrama en GitHub o en https://mermaid.live
 
 Línea continua (||--o{): la relación es obligatoria. Línea punteada (|o--o{): es opcional.
 
@@ -34,7 +34,14 @@ erDiagram
     compras {
         int id_compra PK
         int id_categoria FK
+        int id_documento FK
         int id_item FK
+        int id_proveedor FK
+        int id_subcategoria FK
+        int id_usuario FK
+    }
+    compras_documentos {
+        int id_documento PK
         int id_proveedor FK
         int id_usuario FK
     }
@@ -56,6 +63,10 @@ erDiagram
         int id_empleado PK
         int id_rol FK
     }
+    envios_offline {
+        int id_envio PK
+        int id_usuario FK
+    }
     facturacion {
         int id_factura PK
         int id_venta FK
@@ -68,6 +79,8 @@ erDiagram
         int id_mantenimiento FK
         int id_procesamiento FK
         int id_proveedor FK
+        int id_respaldo_origen FK
+        int id_subcategoria FK
         int id_usuario FK
     }
     guias_remision {
@@ -129,6 +142,10 @@ erDiagram
         int id_usuario FK
         int id_zona FK
     }
+    subcategorias_gasto {
+        int id_subcategoria PK
+        int id_categoria FK
+    }
     usuarios {
         int id_usuario PK
         int id_empleado FK
@@ -157,9 +174,13 @@ erDiagram
     empleados ||--o{ asistencia : "id_empleado"
     usuarios |o--o{ auditoria_logs : "id_usuario"
     categorias_gasto |o--o{ compras : "id_categoria"
+    compras_documentos |o--o{ compras : "id_documento"
     inventario |o--o{ compras : "id_item"
     catalogo_proveedores |o--o{ compras : "id_proveedor"
+    subcategorias_gasto |o--o{ compras : "id_subcategoria"
     usuarios |o--o{ compras : "id_usuario"
+    catalogo_proveedores |o--o{ compras_documentos : "id_proveedor"
+    usuarios |o--o{ compras_documentos : "id_usuario"
     alimentacion |o--o{ consumo_diario : "id_alimentacion"
     inventario ||--o{ consumo_diario : "id_item"
     maquinaria |o--o{ consumo_diario : "id_maquinaria"
@@ -169,6 +190,7 @@ erDiagram
     empleados ||--o{ detalle_planilla : "id_empleado"
     planillas ||--o{ detalle_planilla : "id_planilla"
     roles |o--o{ empleados : "id_rol"
+    usuarios |o--o{ envios_offline : "id_usuario"
     ventas |o--o{ facturacion : "id_venta"
     categorias_gasto ||--o{ gastos : "id_categoria"
     compras |o--o{ gastos : "id_compra"
@@ -176,6 +198,8 @@ erDiagram
     mantenimiento |o--o{ gastos : "id_mantenimiento"
     procesamiento |o--o{ gastos : "id_procesamiento"
     catalogo_proveedores |o--o{ gastos : "id_proveedor"
+    respaldos |o--o{ gastos : "id_respaldo_origen"
+    subcategorias_gasto |o--o{ gastos : "id_subcategoria"
     usuarios |o--o{ gastos : "id_usuario"
     ventas |o--o{ guias_remision : "id_venta"
     maquinaria |o--o{ mantenimiento : "id_maquinaria"
@@ -194,6 +218,7 @@ erDiagram
     maquinaria |o--o{ seguridad_incidentes : "id_maquinaria"
     usuarios |o--o{ seguridad_incidentes : "id_usuario"
     zonas |o--o{ seguridad_incidentes : "id_zona"
+    categorias_gasto ||--o{ subcategorias_gasto : "id_categoria"
     empleados ||--o{ usuarios : "id_empleado"
     catalogo_clientes |o--o{ ventas : "id_cliente"
     procesamiento |o--o{ ventas : "id_procesamiento"

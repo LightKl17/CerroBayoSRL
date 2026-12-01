@@ -25,7 +25,9 @@ CREATE TABLE IF NOT EXISTS categorias_gasto (
     activo       BOOLEAN NOT NULL DEFAULT TRUE
 );
 
-INSERT INTO categorias_gasto (codigo, nombre, descripcion, orden) VALUES
+-- (Si ya se corrió migracion_v3.sql, "COMB" se llama ahora "GASO" y no se vuelve a crear)
+INSERT INTO categorias_gasto (codigo, nombre, descripcion, orden)
+SELECT v.codigo, v.nombre, v.descripcion, v.orden FROM (VALUES
     ('ALI',   'Alimentos',                         'Víveres, verduras, carnes y abarrotes para el comedor', 1),
     ('COMB',  'Combustible (gasolina y petróleo)', 'Combustible de camionetas y viajes', 2),
     ('ALQ',   'Alquiler de camioneta',             'Alquiler de vehículos y cochera', 3),
@@ -35,6 +37,8 @@ INSERT INTO categorias_gasto (codigo, nombre, descripcion, orden) VALUES
     ('TRANS', 'Transporte de mineral',             'Fletes de mineral a planta o al cliente', 7),
     ('MED',   'Medicinas',                         'Botiquín y medicinas para el personal', 8),
     ('OPE',   'Operaciones',                       'Materiales, explosivos, EPP, reparaciones, servicios y trámites', 9)
+) AS v(codigo, nombre, descripcion, orden)
+WHERE NOT (v.codigo = 'COMB' AND EXISTS (SELECT 1 FROM categorias_gasto WHERE codigo = 'GASO'))
 ON CONFLICT (codigo) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS gastos (

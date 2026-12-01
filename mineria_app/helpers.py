@@ -103,7 +103,7 @@ def ruc_valido(ruc):
     return bool(ruc and re.fullmatch(r'(10|15|16|17|20)\d{9}', ruc.strip()))
 
 
-def leer_archivo_respaldo(archivo):
+def leer_archivo_respaldo(archivo, lado_max=1600):
     """
     Lee una foto o PDF subido y lo deja listo para guardarlo EN LA BASE DE DATOS.
     (En Render el disco se borra al reiniciar, por eso las fotos no se guardan en carpetas.)
@@ -126,7 +126,7 @@ def leer_archivo_respaldo(archivo):
     try:
         from PIL import Image, ImageOps
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(datos))).convert('RGB')
-        img.thumbnail((1600, 1600))
+        img.thumbnail((lado_max, lado_max))
         salida = io.BytesIO()
         img.save(salida, 'JPEG', quality=80, optimize=True)
         return nombre.rsplit('.', 1)[0] + '.jpg', salida.getvalue(), 'image/jpeg'
@@ -136,9 +136,10 @@ def leer_archivo_respaldo(archivo):
         raise ValueError('La imagen está dañada o no es una foto válida.')
 
 
-def guardar_respaldo(cur, archivo, titulo, modulo, id_usuario, descripcion=None, id_gasto=None, id_viaje=None):
+def guardar_respaldo(cur, archivo, titulo, modulo, id_usuario, descripcion=None, id_gasto=None, id_viaje=None,
+                     leido=None):
     """Guarda la foto o PDF en la tabla respaldos. Devuelve su id, o None si no se subió archivo."""
-    leido = leer_archivo_respaldo(archivo)
+    leido = leido or leer_archivo_respaldo(archivo)
     if not leido:
         return None
     nombre, contenido, mime = leido
@@ -196,35 +197,45 @@ def crear_gasto(cur, fecha, codigo_categoria, concepto, monto, id_usuario, subca
     """Inserta una línea en el libro de gastos y devuelve su id."""
     if proveedor and not id_proveedor:
         id_proveedor = obtener_proveedor(cur, proveedor)
+    if id_proveedor:
+        proveedor = nombre_proveedor(cur, id_proveedor)
     if not id_categoria:
         cur.execute("SELECT id_categoria FROM categorias_gasto WHERE codigo = %s;", (codigo_categoria,))
         id_categoria = cur.fetchone()['id_categoria']
+    id_subcategoria, subcategoria = obtener_subcategoria(cur, id_categoria, subcategoria, concepto)
+    concepto = oracion(concepto) or 'Gasto'
     cur.execute("""
         INSERT INTO gastos (fecha, id_categoria, subcategoria, concepto, monto, proveedor, tipo_comprobante,
                             numero_comprobante, origen, id_compra, id_mantenimiento, id_procesamiento, id_usuario,
-                            id_proveedor, id_empleado)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            id_proveedor, id_empleado, id_subcategoria)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id_gasto;
     """, (fecha, id_categoria, subcategoria, concepto[:200], monto, proveedor, tipo_comprobante,
-          numero_comprobante, origen, id_compra, id_mantenimiento, id_procesamiento, id_usuario,
-          id_proveedor, id_empleado))
+          limpiar_texto(numero_comprobante), origen, id_compra, id_mantenimiento, id_procesamiento, id_usuario,
+          id_proveedor, id_empleado, id_subcategoria))
     return cur.fetchone()['id_gasto']
 
 
 def obtener_cliente(cur, razon_social, ruc):
-    """Devuelve el id del cliente con ese RUC; si no existe, lo crea en el catálogo."""
+    """Devuelve el id del cliente con ese RUC; si no existe, lo crea. Nombre en MAYÚSCULAS."""
+    nombre = mayusculas(razon_social)
     cur.execute("""
-        INSERT INTO catalogo_clientes (razon_social, ruc) VALUES (%s, %s)
-        ON CONFLICT (ruc) DO UPDATE SET razon_social = EXCLUDED.razon_social
+        INSERT INTO catalogo_clientes (razon_social, ruc, clave) VALUES (%s, %s, %s)
+        ON CONFLICT (ruc) DO UPDATE SET razon_social = EXCLUDED.razon_social, clave = EXCLUDED.clave
         RETURNING id_cliente;
-    """, (razon_social.strip(), ruc.strip()))
+    """, (nombre, solo_digitos(ruc), clave_texto(nombre, True)))
     return cur.fetchone()['id_cliente']
 
 
 def obtener_proveedor(cur, razon_social, ruc=None):
-    """Devuelve el id del proveedor (por RUC o por nombre); si no existe, lo crea."""
-    nombre = (razon_social or '').strip()
-    ruc = (ruc or '').strip() or None
+    """
+    Devuelve el id del proveedor. Lo busca por RUC y luego por su clave estándar, así
+    "Mercado Huaraz", "MERCADO  HUARAZ" o "mercado huaraz sac" son el mismo proveedor.
+    Si no existe, lo crea en MAYÚSCULAS.
+    """
+    nombre = mayusculas(razon_social)
+    ruc = solo_digitos(ruc)
+    clave = clave_texto(nombre, True)
     if not nombre and not ruc:
         return None
     if ruc:
@@ -232,12 +243,289 @@ def obtener_proveedor(cur, razon_social, ruc=None):
         fila = cur.fetchone()
         if fila:
             return fila['id_proveedor']
-    cur.execute("SELECT id_proveedor, ruc FROM catalogo_proveedores WHERE UPPER(TRIM(razon_social)) = UPPER(%s);", (nombre,))
+    if clave:
+        cur.execute("SELECT id_proveedor, ruc FROM catalogo_proveedores WHERE clave = %s;", (clave,))
+        fila = cur.fetchone()
+        if fila:
+            if ruc and not fila['ruc']:
+                cur.execute("UPDATE catalogo_proveedores SET ruc = %s WHERE id_proveedor = %s;", (ruc, fila['id_proveedor']))
+            return fila['id_proveedor']
+    cur.execute("""INSERT INTO catalogo_proveedores (razon_social, ruc, clave) VALUES (%s, %s, %s)
+                   RETURNING id_proveedor;""", (nombre or ruc, ruc, clave or ruc))
+    return cur.fetchone()['id_proveedor']
+
+
+def nombre_proveedor(cur, id_proveedor):
+    if not id_proveedor:
+        return None
+    cur.execute("SELECT razon_social FROM catalogo_proveedores WHERE id_proveedor = %s;", (id_proveedor,))
+    fila = cur.fetchone()
+    return fila['razon_social'] if fila else None
+
+# ---------------------------------------------------------------------
+# ESTANDARIZACIÓN DE DATOS (la "T" de ETL: transformar antes de guardar)
+# ---------------------------------------------------------------------
+import unicodedata
+
+_SUFIJOS_RAZON = re.compile(r'(sac|srl|eirl|saa|sa|scrl)$')
+
+
+def limpiar_texto(texto):
+    """Quita espacios sobrantes. Devuelve None si queda vacío."""
+    if texto is None:
+        return None
+    t = re.sub(r'\s+', ' ', str(texto)).strip()
+    return t or None
+
+
+SIGLAS = {'EPP', 'EPPS', 'ECB', 'SAC', 'SRL', 'EIRL', 'RUC', 'DNI', 'GLP', 'TM', 'KG', 'SUNAT', 'SCTR', 'ESSALUD',
+          'AFP', 'ONP', 'IGV', 'UCV', 'GPS', 'PVC', 'SS', 'SA'}
+
+
+def oracion(texto):
+    """Primera letra en mayúscula, el resto como se escribió ("arroz costeño" → "Arroz costeño").
+    Si todo vino en MAYÚSCULAS ("PAN PARA EL COMEDOR"), se pasa a "Pan para el comedor" (respetando siglas como EPP)."""
+    t = limpiar_texto(texto)
+    if not t:
+        return None
+    letras = [ch for ch in t if ch.isalpha()]
+    if len(letras) > 4 and all(ch.isupper() for ch in letras):
+        t = ' '.join(p if re.sub(r'[^A-ZÑ]', '', p) in SIGLAS else p.lower() for p in t.split(' '))
+    return t[0].upper() + t[1:]
+
+
+def mayusculas(texto):
+    t = limpiar_texto(texto)
+    return t.upper() if t else None
+
+
+def placa_estandar(texto):
+    """'f3x 892' → 'F3X-892'."""
+    t = limpiar_texto(texto)
+    if not t:
+        return None
+    t = re.sub(r'[\s_]', '', t.upper())
+    if re.fullmatch(r'[A-Z0-9]{6}', t):
+        t = t[:3] + '-' + t[3:]
+    return t
+
+
+def solo_digitos(texto):
+    t = re.sub(r'\D', '', texto or '')
+    return t or None
+
+
+def clave_texto(texto, quitar_razon=False):
+    """Misma regla que fn_clave() en la base: sin tildes, sin espacios ni signos, en minúsculas."""
+    if not texto:
+        return None
+    t = unicodedata.normalize('NFKD', str(texto)).encode('ascii', 'ignore').decode().lower()
+    t = re.sub(r'[^a-z0-9]', '', t)
+    if quitar_razon:
+        t = _SUFIJOS_RAZON.sub('', t)
+    return t or None
+
+
+# ---------------------------------------------------------------------
+# CATEGORÍA AUTOMÁTICA SEGÚN LAS PALABRAS DEL CONCEPTO
+# (se usa al escribir un gasto o una compra y al leer fotos con IA)
+# Orden: de lo más específico a lo más general. Texto sin tildes y en minúsculas.
+# ---------------------------------------------------------------------
+REGLAS_CATEGORIA = [
+    (r'muestra', 'PLANTA', 'Traslado de muestras'),
+    (r'laboratorio|ensaye|ensayo|analisis', 'PLANTA', 'Ensayes de laboratorio'),
+    (r'maquila', 'PLANTA', 'Maquila'),
+    (r'reactivo', 'PLANTA', 'Reactivos'),
+    (r'alquiler.*cama|cama.*alquiler|alquiler.*colchon', 'ALQ', 'Camas'),
+    (r'alquiler.*volquete|volquete.*alquiler', 'ALQ', 'Volquetes'),
+    (r'cochera', 'ALQ', 'Cochera'),
+    (r'alquiler.*camioneta|camioneta.*alquiler', 'ALQ', 'Camionetas'),
+    (r'alquiler', 'ALQ', 'Otros alquileres'),
+    (r'gasolina.*generador|generador.*gasolina', 'GASO', 'Generador'),
+    (r'gasolina.*motobomba|motobomba', 'GASO', 'Motobomba'),
+    (r'gasolina.*camioneta|combustible.*camioneta|grifo.*camioneta', 'GASO', 'Camioneta'),
+    (r'gasolina', 'GASO', 'Otros motores'),
+    (r'petroleo|diesel|petrol', 'MAQ', 'Petróleo / diésel'),
+    (r'combustible.*scoop|scoop.*combustible', 'MAQ', 'Scoop'),
+    (r'combustible.*volquete', 'MAQ', 'Volquete'),
+    (r'combustible.*compresora', 'MAQ', 'Compresora'),
+    (r'aceite|grasa|hidrolina|lubricante|refrigerante', 'MAQ', 'Lubricantes'),
+    (r'combustible', 'MAQ', 'Petróleo / diésel'),
+    (r'balon.*gas|gas.*cocina|\bgas\b', 'GAS', 'Balón de gas'),
+    (r'casco', 'EPP', 'Cascos'),
+    (r'bota', 'EPP', 'Botas'),
+    (r'guante', 'EPP', 'Guantes'),
+    (r'respirador|mascarilla|filtro.*polvo', 'EPP', 'Respiradores'),
+    (r'mameluco|chaleco|ropa de trabajo|uniforme|casaca', 'EPP', 'Ropa de trabajo'),
+    (r'lente', 'EPP', 'Lentes'),
+    (r'\bepp|sayexa|implemento', 'EPP', 'EPP varios'),
+    (r'llanta|neumatico', 'MANT', 'Llantas'),
+    (r'repar.*chancadora|chancadora|mantenimiento.*chancadora', 'MANT', 'Chancadora'),
+    (r'repar.*generador|mantenimiento.*generador', 'MANT', 'Generador'),
+    (r'repar.*scoop|mantenimiento.*scoop', 'MANT', 'Scoop'),
+    (r'mecanico', 'MANT', 'Mecánico'),
+    (r'repuesto|filtro', 'MANT', 'Repuestos'),
+    (r'repar|mantenimiento', 'MANT', 'Vehículos'),
+    (r'sueldo|planilla|pago.*trabajador', 'PLAN', 'Sueldos'),
+    (r'jornal', 'PLAN', 'Jornales'),
+    (r'flete.*mineral|transporte.*mineral|traslado.*mineral', 'TRANS', 'Flete de mineral'),
+    (r'peaje', 'OPE', 'Transporte de equipos'),
+    (r'plataforma|transporte.*scoop|traslado.*equipo', 'OPE', 'Transporte de equipos'),
+    (r'medicina|medicamento|pastilla|botiquin|paracetamol|ibuprofeno|suero', 'MED', 'Medicinas'),
+    (r'nitrato|dinamita|fulminante|mecha|explosivo|emulsion|anfo|cordon|detonador|guia de seguridad', 'OPE', 'Explosivos'),
+    (r'broca|barreno|perforacion|barra', 'OPE', 'Perforación'),
+    (r'capacita', 'OPE', 'Capacitación'),
+    (r'tramite|drem|\bdia\b|licencia|permiso|notaria|sunat', 'OPE', 'Trámites'),
+    (r'frazada|sabana|colchon|campamento|almohada', 'OPE', 'Campamento'),
+    (r'herramienta|engrasadora|pala|pico|carretilla|llave|martillo', 'OPE', 'Herramientas'),
+    (r'carne|pollo|res\b|pescado|cerdo', 'ALI', 'Carnes'),
+    (r'verdura|fruta|papa|cebolla|tomate', 'ALI', 'Verduras y frutas'),
+    (r'abarrote|arroz|azucar|fideo|aceite vegetal|menestra|atun', 'ALI', 'Abarrotes'),
+    (r'\bpan\b|leche|queso|yogurt', 'ALI', 'Pan y lácteos'),
+    (r'gaseosa|agua mineral|bebida|vino|ron|cerveza', 'ALI', 'Bebidas'),
+    (r'viver|alimento|comida|menu|desayuno|almuerzo|cena|coca', 'ALI', 'Víveres'),
+    (r'cable|cinta|spray|conector|material|clavo|tubo|manguera|pintura', 'OPE', 'Materiales'),
+    (r'servicio|honorario', 'OPE', 'Servicios'),
+]
+
+
+def _texto_regla(texto):
+    t = unicodedata.normalize('NFKD', texto or '').encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'\s+', ' ', t)
+
+
+def sugerir_categoria(texto):
+    """Devuelve (codigo_categoria, subcategoria) según las palabras, o (None, None)."""
+    t = _texto_regla(texto)
+    for patron, codigo, sub in REGLAS_CATEGORIA:
+        if re.search(patron, t):
+            return codigo, sub
+    return None, None
+
+
+def obtener_subcategoria(cur, id_categoria, nombre, concepto=None):
+    """Busca la subcategoría en el catálogo (sin importar tildes ni mayúsculas); si no existe, la crea.
+    Si no se escribió, la deduce del concepto o usa la subcategoría "Otros" de esa categoría,
+    para que ningún gasto quede sin clasificar. Devuelve (id_subcategoria, nombre_estandar)."""
+    if not id_categoria:
+        return None, None
+    if not clave_texto(nombre):
+        cur.execute("SELECT codigo FROM categorias_gasto WHERE id_categoria = %s;", (id_categoria,))
+        fila = cur.fetchone()
+        codigo, sugerida = sugerir_categoria(concepto) if concepto else (None, None)
+        if fila and codigo == fila['codigo'] and sugerida:
+            nombre = sugerida
+        else:
+            cur.execute("""SELECT nombre FROM subcategorias_gasto WHERE id_categoria = %s AND clave LIKE 'otro%%'
+                           ORDER BY LENGTH(nombre) LIMIT 1;""", (id_categoria,))
+            otro = cur.fetchone()
+            nombre = otro['nombre'] if otro else 'Otros'
+    nombre = oracion(nombre)
+    clave = clave_texto(nombre)
+    cur.execute("""SELECT id_subcategoria, nombre FROM subcategorias_gasto
+                   WHERE id_categoria = %s AND clave = %s;""", (id_categoria, clave))
     fila = cur.fetchone()
     if fila:
-        if ruc and not fila['ruc']:
-            cur.execute("UPDATE catalogo_proveedores SET ruc = %s WHERE id_proveedor = %s;", (ruc, fila['id_proveedor']))
-        return fila['id_proveedor']
-    cur.execute("INSERT INTO catalogo_proveedores (razon_social, ruc) VALUES (%s, %s) RETURNING id_proveedor;",
-                (nombre or ruc, ruc))
-    return cur.fetchone()['id_proveedor']
+        return fila['id_subcategoria'], fila['nombre']
+    cur.execute("""INSERT INTO subcategorias_gasto (id_categoria, nombre, clave) VALUES (%s, %s, %s)
+                   RETURNING id_subcategoria;""", (id_categoria, nombre[:60], clave))
+    return cur.fetchone()['id_subcategoria'], nombre[:60]
+
+
+def catalogo_categorias(cur):
+    """Categorías con sus subcategorías y las reglas de palabras, para los formularios."""
+    cur.execute("SELECT id_categoria, codigo, nombre FROM categorias_gasto WHERE activo ORDER BY orden;")
+    cats = cur.fetchall()
+    cur.execute("""SELECT id_categoria, nombre FROM subcategorias_gasto WHERE activo
+                   ORDER BY id_categoria, nombre;""")
+    subs = {}
+    for s in cur.fetchall():
+        subs.setdefault(s['id_categoria'], []).append(s['nombre'])
+    return {
+        'categorias': [{'id': c['id_categoria'], 'codigo': c['codigo'], 'nombre': c['nombre'],
+                        'subcategorias': subs.get(c['id_categoria'], [])} for c in cats],
+        'reglas': [[p, c, s] for p, c, s in REGLAS_CATEGORIA],
+    }
+
+
+def nombre_persona(texto):
+    """'juan PÉREZ' se deja como está si ya tiene mayúsculas y minúsculas; 'JUAN PEREZ' o 'juan perez' → 'Juan Perez'."""
+    t = limpiar_texto(texto)
+    if not t:
+        return None
+    if t == t.lower() or t == t.upper():
+        t = ' '.join(p if p.lower() in ('de', 'del', 'la', 'las', 'los', 'y') and i else p.capitalize()
+                     for i, p in enumerate(t.lower().split(' ')))
+    return t
+
+
+def solo_dni(texto):
+    t = solo_digitos(texto)
+    return t[:8] if t else None
+
+
+# ---------------------------------------------------------------------------
+# DETECCIÓN DE GASTOS REPETIDOS (aunque estén escritos distinto)
+# ---------------------------------------------------------------------------
+def parecido_texto(a, b):
+    """0 a 1: qué tan parecidos son dos textos, sin importar tildes, mayúsculas ni signos."""
+    from difflib import SequenceMatcher
+    ca, cb = clave_texto(a), clave_texto(b)
+    if not ca or not cb:
+        return 0.0
+    if ca in cb or cb in ca:
+        return max(0.75, SequenceMatcher(None, ca, cb).ratio())
+    pa, pb = set(clave_palabras(a)), set(clave_palabras(b))
+    comunes = len(pa & pb) / max(1, min(len(pa), len(pb)))
+    return max(SequenceMatcher(None, ca, cb).ratio(), comunes * 0.9)
+
+
+def clave_palabras(texto):
+    """Palabras significativas (sin tildes, sin 'de', 'para', 'xa'...)."""
+    vacias = {'de', 'del', 'la', 'el', 'los', 'las', 'para', 'xa', 'por', 'con', 'en', 'y', 'a', 'x', 'un', 'una'}
+    t = unicodedata.normalize('NFKD', str(texto or '').lower())
+    t = ''.join(ch for ch in t if not unicodedata.combining(ch))
+    return [p for p in re.findall(r'[a-z0-9]+', t) if p not in vacias and len(p) > 1]
+
+
+def buscar_repetido(cur, fecha, monto, concepto, numero=None, excluir=None):
+    """
+    Compara un gasto con lo ya guardado. Devuelve None o
+    {'nivel': 'repetido' | 'parecido', 'mensaje': ..., 'id_gasto': ...}.
+      repetido = casi seguro que ya está (mismo comprobante, o mismo día + monto + concepto parecido)
+      parecido = conviene revisar (mismo monto en días cercanos, o mismo concepto el mismo día con otro monto)
+    """
+    from datetime import timedelta
+    if isinstance(fecha, str):
+        try:
+            fecha = date.fromisoformat(fecha[:10])
+        except ValueError:
+            return None
+    if not fecha:
+        return None
+    numero = (numero or '').strip().upper() or None
+    cur.execute("""SELECT id_gasto, fecha, monto, concepto, numero_comprobante FROM gastos
+                   WHERE (fecha BETWEEN %s AND %s OR (%s IS NOT NULL AND UPPER(numero_comprobante) = %s))
+                     AND (%s IS NULL OR id_gasto <> %s)
+                   ORDER BY fecha DESC LIMIT 300;""",
+                (fecha - timedelta(days=3), fecha + timedelta(days=3), numero, numero, excluir, excluir))
+    mejor = None
+    for g in cur.fetchall():
+        mismo_monto = monto is not None and abs(float(g['monto']) - float(monto)) < 0.01
+        mismo_dia = g['fecha'] == fecha
+        sim = parecido_texto(concepto, g['concepto'])
+        txt = f"«{g['concepto']}» del {g['fecha']:%d/%m/%Y} por S/ {float(g['monto']):,.2f}"
+        if numero and (g['numero_comprobante'] or '').upper() == numero and (mismo_monto or sim >= 0.5):
+            return {'nivel': 'repetido', 'mensaje': f'Mismo comprobante N° {numero} que {txt}', 'id_gasto': g['id_gasto']}
+        if mismo_dia and mismo_monto and sim >= 0.45:
+            return {'nivel': 'repetido', 'mensaje': f'Parece ya registrado: {txt}', 'id_gasto': g['id_gasto']}
+        candidato = None
+        if mismo_monto and (sim >= 0.45 or mismo_dia):
+            candidato = f'Mismo monto que {txt}'
+        elif mismo_dia and sim >= 0.8:
+            candidato = f'Mismo concepto ese día pero con otro monto: {txt}'
+        elif numero and (g['numero_comprobante'] or '').upper() == numero:
+            candidato = f'Mismo N° de comprobante que {txt}'
+        if candidato and not mejor:
+            mejor = {'nivel': 'parecido', 'mensaje': candidato, 'id_gasto': g['id_gasto']}
+    return mejor

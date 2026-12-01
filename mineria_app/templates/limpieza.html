@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="fw-bold mb-0"><i class="bi bi-stars me-2 text-primary"></i>Limpieza de datos</h2>
+    {% if puede('limpieza', 'puede_editar') %}
+    <form method="POST" action="{{ url_for('limpieza.estandarizar') }}" onsubmit="return confirm('¿Aplicar las reglas de escritura a todos los registros?');">
+        <button class="btn btn-crear fw-bold"><i class="bi bi-magic me-1"></i>Estandarizar todo</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm p-3 mb-3 small">
+    <strong>¿Cómo se evita que lo mismo quede escrito de varias formas? (ETL)</strong>
+    <ol class="mb-0 mt-1">
+        <li><strong>Al registrar (Transformar):</strong> cada campo se ordena solo. Proveedores y clientes en MAYÚSCULAS, sin espacios de más; placas como F3X-892; RUC y DNI solo con números; conceptos con mayúscula inicial.</li>
+        <li><strong>Al guardar (Cargar):</strong> se compara una "clave" sin tildes, espacios ni signos. "Mercado Huaraz", "MERCADO  HUARAZ" y "mercado huaraz sac" son el mismo proveedor y no se duplica. Igual con insumos y subcategorías.</li>
+        <li><strong>Al escribir:</strong> casi todos los campos muestran una lista de lo que ya existe para elegir, y aun así se puede escribir algo nuevo.</li>
+        <li><strong>Aquí:</strong> si quedan parecidos (por ejemplo "EPP Sayexa" y "EPPs Sayexa"), elige cuál se queda y únelos; todos sus registros pasan al elegido.</li>
+    </ol>
+</div>
+
+<div class="row g-3 mb-3">
+    {% for p in pendientes %}
+    <div class="col-6 col-md">
+        <div class="card border-0 shadow-sm p-2 h-100 kpi {{ 'oro' if p.n else 'plata' }}">
+            <small class="text-muted">{{ p.nombre }}</small>
+            <h4 class="fw-bold mb-0">{{ p.n }}</h4>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% set titulos = {'proveedor': ('Proveedores parecidos', 'bi-shop', 'RUC'), 'insumo': ('Insumos de inventario parecidos', 'bi-box-seam', 'Código'),
+                  'subcategoria': ('Subcategorías parecidas', 'bi-tags', 'Categoría'), 'concepto': ('Conceptos de gastos escritos distinto', 'bi-card-text', '')} %}
+{% for tipo in ['proveedor', 'insumo', 'subcategoria', 'concepto'] %}
+{% set t = titulos[tipo] %}
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-header bg-white fw-bold"><i class="bi {{ t[1] }} me-1 text-primary"></i>{{ t[0] }}
+        <span class="badge {{ 'bg-warning' if datos[tipo] else 'bg-success' }} ms-1">{{ datos[tipo]|length }} grupo(s)</span></div>
+    <div class="card-body">
+        {% for grupo in datos[tipo] %}
+        <form method="POST" action="{{ url_for('limpieza.unificar') }}" class="border rounded p-2 mb-2"
+              onsubmit="return confirm('¿Unir los marcados en el elegido? Esta acción no se puede deshacer.');">
+            <input type="hidden" name="tipo" value="{{ tipo }}">
+            <div class="table-responsive"><table class="table table-sm mb-2 small align-middle">
+                <thead><tr><th>Se queda</th><th>Unir</th><th>Cómo está escrito</th>{% if t[2] %}<th>{{ t[2] }}</th>{% endif %}<th class="text-end">Registros</th></tr></thead>
+                <tbody>
+                {% for f in grupo %}
+                <tr><td><input type="radio" name="destino" value="{{ f.id }}" class="form-check-input" {{ 'checked' if loop.first }}></td>
+                    <td><input type="checkbox" name="origen" value="{{ f.id }}" class="form-check-input" {{ 'checked' if not loop.first }}></td>
+                    <td><strong>{{ f.texto }}</strong>{% if tipo == 'insumo' %}<small class="text-muted d-block">stock {{ f.stock_actual|float }} {{ f.unidad_medida or '' }}</small>{% endif %}</td>
+                    {% if t[2] %}<td>{{ f.ruc or '—' }}</td>{% endif %}
+                    <td class="text-end">{{ f.usos }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table></div>
+            {% if puede('limpieza', 'puede_editar') %}<button class="btn btn-editar btn-sm"><i class="bi bi-intersect me-1"></i>Unir en el elegido</button>{% endif %}
+        </form>
+        {% else %}
+        <p class="text-success small mb-0"><i class="bi bi-check-circle me-1"></i>Sin repetidos.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

@@ -61,11 +61,11 @@
         <label class="form-label fw-bold">Empleado</label>
         <select name="id_empleado" class="form-select mb-1"><option value="">— Otra persona (no es empleado) —</option>
             {% for p in personal %}<option value="{{ p.id_empleado }}">{{ p.nombre }}</option>{% endfor %}</select>
-        <input type="text" name="responsable" class="form-control mb-2" placeholder="Nombre (si no es empleado o para precisar)">
-        <label class="form-label fw-bold">Destino</label><input type="text" name="destino" class="form-control mb-2" value="ECB" list="destinos">
+        <input type="text" name="responsable" data-sugerir="responsable" class="form-control mb-2" placeholder="Nombre (si no es empleado o para precisar)">
+        <label class="form-label fw-bold">Destino</label><input type="text" name="destino" class="form-control mb-2" value="ECB" data-sugerir="destino">
         <datalist id="destinos"><option value="ECB"><option value="Huaraz"><option value="Lima"><option value="Cátac"></datalist>
         <label class="form-label fw-bold">Qué llevó / motivo</label><textarea name="detalle" class="form-control mb-2" rows="2" placeholder="Ej: víveres, combustible y EPPs"></textarea>
-        <label class="form-label fw-bold">Vehículo (opcional)</label><input type="text" name="vehiculo" class="form-control" placeholder="Ej: camioneta alquilada">
+        <label class="form-label fw-bold">Vehículo (opcional)</label><input type="text" name="vehiculo" data-sugerir="vehiculo" class="form-control" placeholder="Ej: camioneta alquilada">
     </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
 </div></div></div>
 {% endblock %}

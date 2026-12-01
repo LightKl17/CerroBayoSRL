@@ -85,23 +85,23 @@
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Cantidad de Raciones</label>
-                            <input type="number" name="cantidad_personas" class="form-control" placeholder="Ej: 15" required>
+                            <input type="number" inputmode="decimal" name="cantidad_personas" class="form-control" placeholder="Ej: 15" required>
                         </div>
                         <div class="col-md-6 mb-3">
                             <label class="form-label">Costo Total (S/)</label>
-                            <input type="number" step="0.01" min="0" name="costo" class="form-control" placeholder="Vacío = se calcula con los insumos">
+                            <input type="number" inputmode="decimal" step="0.01" min="0" name="costo" class="form-control" placeholder="Vacío = se calcula con los insumos">
                         </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Menú (lo que se cocinó)</label>
-                        <input type="text" name="menu" class="form-control" placeholder="Ej: Caldo de gallina, arroz con pollo, mate de coca">
+                        <input type="text" name="menu" data-sugerir="menu" class="form-control" placeholder="Ej: Caldo de gallina, arroz con pollo, mate de coca">
                     </div>
                     <label class="form-label">Insumos usados (se descuentan del inventario)</label>
                     {% for n in range(1, 5) %}
                     <div class="row g-2 mb-2">
                         <div class="col-8"><select name="item_{{ n }}" class="form-select form-select-sm"><option value="">— insumo —</option>
                             {% for i in items %}<option value="{{ i.id_item }}">{{ i.nombre_item }} (stock {{ i.stock_actual }} {{ i.unidad_medida or '' }})</option>{% endfor %}</select></div>
-                        <div class="col-4"><input type="number" step="0.01" min="0" name="cant_{{ n }}" class="form-control form-control-sm" placeholder="Cantidad"></div>
+                        <div class="col-4"><input type="number" inputmode="decimal" step="0.01" min="0" name="cant_{{ n }}" class="form-control form-control-sm" placeholder="Cantidad"></div>
                     </div>
                     {% endfor %}
                     {% if not items %}<small class="text-muted d-block mb-2">No hay víveres con stock. Regístralos en Compras (categoría Alimentos).</small>{% endif %}
