@@ -84,6 +84,16 @@ def periodo_actual():
     return date.today().strftime('%Y-%m')
 
 
+def periodo_con_datos(cur):
+    """Mes que se muestra por defecto: el actual si ya tiene gastos; si no, el último mes con gastos."""
+    cur.execute("""SELECT COALESCE(
+                       (SELECT TO_CHAR(CURRENT_DATE, 'YYYY-MM') WHERE EXISTS (SELECT 1 FROM gastos
+                        WHERE TO_CHAR(fecha, 'YYYY-MM') = TO_CHAR(CURRENT_DATE, 'YYYY-MM'))),
+                       (SELECT TO_CHAR(MAX(fecha), 'YYYY-MM') FROM gastos),
+                       TO_CHAR(CURRENT_DATE, 'YYYY-MM')) AS p;""")
+    return cur.fetchone()['p']
+
+
 def periodo_valido(periodo):
     return bool(periodo and re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', periodo))
 

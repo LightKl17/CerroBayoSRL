@@ -9,16 +9,16 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Gastos de operación</small><h4 class="fw-bold mb-0">{{ total_gastos|soles }}</h4><small class="text-muted">Incluye compras, mantenimiento y maquila</small></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi plata"><small class="text-muted text-uppercase fw-bold">Planilla con seguro</small><h4 class="fw-bold mb-0">{{ planilla|soles }}</h4><small class="text-muted">Sueldo base + EsSalud</small></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi oro"><small class="text-muted text-uppercase fw-bold">Ventas</small><h4 class="fw-bold mb-0">{{ ventas|soles }}</h4></div></div>
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Resultado (ventas − costos)</small><h4 class="fw-bold mb-0 {{ 'text-danger' if margen < 0 }}">{{ margen|soles }}</h4></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Gastos de operación</small><h4 class="fw-bold mb-0">{{ total_gastos|soles }}</h4><small class="text-muted">Incluye compras, mantenimiento y maquila</small></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100 plata"><small class="text-muted text-uppercase fw-bold">Planilla con seguro</small><h4 class="fw-bold mb-0">{{ planilla|soles }}</h4><small class="text-muted">Sueldo base + EsSalud</small></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100 oro"><small class="text-muted text-uppercase fw-bold">Ventas</small><h4 class="fw-bold mb-0">{{ ventas|soles }}</h4></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Resultado (ventas − costos)</small><h4 class="fw-bold mb-0 {{ 'text-danger' if margen < 0 }}">{{ margen|soles }}</h4></div></div>
 </div>
 
 <div class="row g-3 mb-3">
     <div class="col-lg-7"><div class="card border-0 shadow-sm">
         <div class="card-header bg-white fw-bold">Costos por categoría</div>
-        <table class="table table-sm mb-0 small"><tbody>
+        <div class="table-responsive"><table class="table table-sm mb-0 small"><tbody>
         {% for c in por_categoria %}
         <tr><td>{{ c.nombre }}</td><td class="text-end">{{ c.total|soles }}</td>
             <td style="width: 35%;"><div class="progress" style="height: 10px;"><div class="progress-bar bg-cobre" style="width: {{ (c.total / total * 100) if total > 0 else 0 }}%"></div></div></td></tr>
@@ -26,7 +26,7 @@
         <tr><td>Planilla con seguro</td><td class="text-end">{{ planilla|soles }}</td>
             <td><div class="progress" style="height: 10px;"><div class="progress-bar bg-oro" style="width: {{ (planilla / total * 100) if total > 0 else 0 }}%"></div></div></td></tr>
         <tr class="table-light fw-bold"><td>Total</td><td class="text-end">{{ total|soles }}</td><td></td></tr>
-        </tbody></table>
+        </tbody></table></div>
     </div></div>
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm p-3 mb-3">

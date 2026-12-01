@@ -7,7 +7,7 @@ import os
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response, abort, send_from_directory
 from config import get_db_connection
 from decoradores import login_required, requerir_permiso
-from helpers import (a_numero, periodo_actual, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
+from helpers import (a_numero, periodo_actual, periodo_con_datos, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
                      registrar_consumo, obtener_proveedor, AREAS_CONSUMO, TIPOS_COMPROBANTE)
 
 control_bp = Blueprint('control', __name__)
@@ -73,9 +73,9 @@ def modulo_gastos():
         conn.close()
         return redirect(url_for('control.modulo_gastos', periodo=(request.form.get('fecha') or '')[:7]))
 
-    periodo = request.args.get('periodo') or periodo_actual()
+    periodo = request.args.get('periodo') or periodo_con_datos(cur)
     if periodo != 'todos' and not periodo_valido(periodo):
-        periodo = periodo_actual()
+        periodo = periodo_con_datos(cur)
     id_cat = request.args.get('categoria', type=int)
     solo_verificar = request.args.get('verificar') == '1'
 

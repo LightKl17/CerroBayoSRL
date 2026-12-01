@@ -8,10 +8,10 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Verificaciones</small><h3 class="fw-bold mb-0">{{ resultados|length }}</h3></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Errores</small>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Verificaciones</small><h3 class="fw-bold mb-0">{{ resultados|length }}</h3></div></div>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Errores</small>
         <h3 class="fw-bold mb-0 {{ 'text-danger' if errores }}">{{ errores|length }}</h3></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi oro"><small class="text-muted text-uppercase fw-bold">Pendientes (avisos)</small><h3 class="fw-bold mb-0">{{ avisos|length }}</h3></div></div>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100 oro"><small class="text-muted text-uppercase fw-bold">Pendientes (avisos)</small><h3 class="fw-bold mb-0">{{ avisos|length }}</h3></div></div>
 </div>
 
 <div class="card border-0 shadow-sm mb-4"><div class="card-body p-0"><div class="table-responsive">

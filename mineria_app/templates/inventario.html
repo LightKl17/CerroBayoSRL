@@ -10,20 +10,20 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Valor del inventario</small><h3 class="fw-bold mb-0">{{ valor_total|soles }}</h3></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi plata"><small class="text-muted text-uppercase fw-bold">Ítems</small><h3 class="fw-bold mb-0">{{ items|length }}</h3></div></div>
-    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 kpi oro"><small class="text-muted text-uppercase fw-bold">Bajo stock mínimo</small><h3 class="fw-bold mb-0">{{ items|selectattr('bajo')|list|length }}</h3></div></div>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Valor del inventario</small><h3 class="fw-bold mb-0">{{ valor_total|soles }}</h3></div></div>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100 plata"><small class="text-muted text-uppercase fw-bold">Ítems</small><h3 class="fw-bold mb-0">{{ items|length }}</h3></div></div>
+    <div class="col-6 col-md-4"><div class="card border-0 shadow-sm p-3 kpi h-100 oro"><small class="text-muted text-uppercase fw-bold">Bajo stock mínimo</small><h3 class="fw-bold mb-0">{{ items|selectattr('bajo')|list|length }}</h3></div></div>
 </div>
 
 {% if item_sel %}
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-header bg-white d-flex justify-content-between"><strong>Movimientos de {{ item_sel.codigo_item }} · {{ item_sel.nombre_item }}</strong>
         <a href="{{ url_for('modulo_inventario') }}" class="small">Cerrar</a></div>
-    <table class="table table-sm mb-0 small"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="text-end">Cantidad</th><th class="text-end">Costo unit.</th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table table-sm mb-0 small"><thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th class="text-end">Cantidad</th><th class="text-end">Costo unit.</th></tr></thead><tbody>
     {% for m in movimientos %}<tr><td>{{ m.fecha.strftime('%d/%m/%Y') }}</td><td><span class="badge {{ 'bg-success' if m.tipo == 'Entrada' else 'bg-danger' }}">{{ m.tipo }}</span></td>
         <td>{{ m.detalle }}</td><td class="text-end">{{ m.cantidad }}</td><td class="text-end">{{ m.costo_unitario|soles }}</td></tr>
     {% else %}<tr><td colspan="5" class="text-muted text-center">Sin movimientos (solo saldo inicial).</td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table></div>
 </div>
 {% endif %}
 
@@ -52,7 +52,7 @@
     </tbody>
 </table></div></div></div>
 
-<div class="modal fade" id="modalInventario" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal fade" id="modalInventario" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-box-seam me-2"></i>Nuevo ítem de almacén</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST"><div class="modal-body">

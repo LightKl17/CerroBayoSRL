@@ -8,7 +8,7 @@ from control_gastos import control_bp
 from edicion import edicion_bp
 from decoradores import login_required, requerir_permiso, tiene_permiso, registrar_auditoria
 from verificaciones import ejecutar_verificaciones
-from helpers import (obtener_menu_agrupado, a_numero, periodo_actual, periodo_valido, ruc_valido,
+from helpers import (obtener_menu_agrupado, a_numero, periodo_actual, periodo_con_datos, periodo_valido, ruc_valido,
                      ingresar_a_inventario, registrar_consumo, crear_gasto, obtener_cliente, obtener_proveedor,
                      TIPOS_COMPROBANTE)
 
@@ -84,7 +84,7 @@ def dashboard():
     """Pantalla principal con métricas y alertas en tiempo real."""
     conn = get_db_connection()
     cur = conn.cursor()
-    periodo = periodo_actual()
+    periodo = periodo_con_datos(cur)
 
     def valor(sql, params=None):
         cur.execute(sql, params)

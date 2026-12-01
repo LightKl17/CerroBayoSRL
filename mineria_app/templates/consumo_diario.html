@@ -36,7 +36,7 @@
             </ul></div>
         {% endif %}
         {% if d.consumos %}
-        <table class="table table-sm mb-0 small align-middle">
+        <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
             <thead><tr><th>Área</th><th>Insumo</th><th class="text-end">Cantidad</th><th class="text-end">Costo</th><th>Máquina / responsable</th><th>Obs.</th><th></th></tr></thead>
             <tbody>
             {% for c in d.consumos %}
@@ -48,7 +48,7 @@
                     {% else %}<small class="text-muted" title="Se corrige desde el comedor o la voladura">{{ 'Comedor' if c.id_alimentacion else 'Voladura' }}</small>{% endif %}</td></tr>
             {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% elif not d.comidas %}<p class="small text-muted mb-0">Sin consumos.</p>{% endif %}
     </div>
 </div>
@@ -56,7 +56,7 @@
 <div class="card border-0 shadow-sm p-4 text-center text-muted">No hay consumos ni comidas registradas entre {{ desde }} y {{ hasta }}.</div>
 {% endfor %}
 
-<div class="modal fade" id="modalConsumo" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal fade" id="modalConsumo" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Registrar consumo</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST"><div class="modal-body">
         {% if not items %}<div class="alert alert-warning small">No hay insumos con stock. Registra primero la compra en el módulo Compras.</div>{% endif %}

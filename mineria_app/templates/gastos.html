@@ -31,19 +31,19 @@
 <!-- ============================ GASTOS ============================ -->
 <div class="tab-pane fade show active" id="tab-gastos">
     <div class="row g-3 mb-3">
-        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi">
+        <div class="col-6 col-md-3"><div class="card shadow-sm border-0 p-3 kpi h-100">
             <small class="text-muted text-uppercase fw-bold">Gastado ({{ 'todo' if periodo == 'todos' else periodo }})</small>
             <h3 class="fw-bold mb-0">{{ soles(total) }}</h3></div></div>
-        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi oro">
+        <div class="col-6 col-md-3"><div class="card shadow-sm border-0 p-3 kpi h-100 oro">
             <small class="text-muted text-uppercase fw-bold">Presupuesto</small>
             <h3 class="fw-bold mb-0">{{ soles(total_presupuesto) }}</h3></div></div>
-        <div class="col-md-3"><div class="card shadow-sm border-0 p-3 kpi plata">
+        <div class="col-6 col-md-3"><div class="card shadow-sm border-0 p-3 kpi h-100 plata">
             <small class="text-muted text-uppercase fw-bold">Saldo del presupuesto</small>
             <h3 class="fw-bold mb-0 {{ 'text-danger' if total_presupuesto - total < 0 }}">
                 {% if total_presupuesto > 0 %}{{ soles(total_presupuesto - total) }}{% else %}<span class="fs-6 text-muted">Sin presupuesto</span>{% endif %}
             </h3></div></div>
-        <div class="col-md-3"><a class="text-decoration-none text-dark" href="?periodo={{ periodo }}&verificar=1">
-            <div class="card shadow-sm border-0 p-3 kpi">
+        <div class="col-6 col-md-3"><a class="text-decoration-none text-dark" href="?periodo={{ periodo }}&verificar=1">
+            <div class="card shadow-sm border-0 p-3 kpi h-100">
             <small class="text-muted text-uppercase fw-bold">Por verificar</small>
             <h3 class="fw-bold mb-0">{{ n_verificar }} <small class="fs-6 text-muted">registros</small></h3></div></a></div>
     </div>
@@ -161,13 +161,13 @@
                 <div class="card-header bg-white fw-bold">Dinero recibido para la operación
                     {% for t in total_adelantos %}<span class="badge bg-warning ms-2">{{ 'US$' if t.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(t.total|float) }}</span>{% endfor %}
                 </div>
-                <table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>Fecha</th><th>Entregado por</th><th>Destino</th><th class="text-end">Monto</th><th>Observación</th><th></th></tr></thead><tbody>
+                <div class="table-responsive"><table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>Fecha</th><th>Entregado por</th><th>Destino</th><th class="text-end">Monto</th><th>Observación</th><th></th></tr></thead><tbody>
                 {% for a in adelantos %}
                 <tr><td>{{ a.fecha.strftime('%d/%m/%Y') }}</td><td><strong>{{ a.entregado_por }}</strong></td><td>{{ a.destino }}</td>
                     <td class="text-end fw-bold">{{ 'US$' if a.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(a.monto|float) }}</td>
                     <td class="text-muted">{{ a.medio or '' }} {{ a.observacion or '' }}</td><td>{{ acciones('adelantos', a.id_adelanto, 'gastos') }}</td></tr>
                 {% else %}<tr><td colspan="6" class="text-center text-muted py-3">Sin adelantos registrados.</td></tr>{% endfor %}
-                </tbody></table>
+                </tbody></table></div>
             </div>
         </div>
         <div class="col-lg-4">
@@ -232,7 +232,7 @@
         <datalist id="listaProveedores">{% for p in proveedores %}<option value="{{ p.razon_social }}">{% endfor %}</datalist>
 
 <!-- MODAL NUEVO GASTO -->
-<div class="modal fade" id="modalGasto" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal fade" id="modalGasto" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable modal-lg"><div class="modal-content">
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-wallet2 me-2"></i>Registrar gasto</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST" enctype="multipart/form-data">
@@ -246,7 +246,7 @@
 </div></div></div>
 
 <!-- MODAL EDITAR GASTO -->
-<div class="modal fade" id="modalEditar" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+<div class="modal fade" id="modalEditar" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable modal-lg"><div class="modal-content">
     <div class="modal-header bg-secondary"><h5 class="modal-title fw-bold"><i class="bi bi-pencil me-2"></i>Editar gasto</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST" action="{{ url_for('control.editar_gasto') }}" enctype="multipart/form-data" id="formEditar">

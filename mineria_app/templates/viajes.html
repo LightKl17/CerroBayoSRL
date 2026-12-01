@@ -9,9 +9,9 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi"><small class="text-muted text-uppercase fw-bold">Viajes registrados</small><h3 class="fw-bold mb-0">{{ viajes|length }}</h3></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Viajes registrados</small><h3 class="fw-bold mb-0">{{ viajes|length }}</h3></div></div>
     {% for r in por_responsable[:3] %}
-    <div class="col-md-3"><div class="card border-0 shadow-sm p-3 kpi plata"><small class="text-muted text-uppercase fw-bold">{{ r.responsable }}</small><h3 class="fw-bold mb-0">{{ r.n }} <small class="fs-6 text-muted">viajes</small></h3></div></div>
+    <div class="col-6 col-md-3"><div class="card border-0 shadow-sm p-3 kpi h-100 plata"><small class="text-muted text-uppercase fw-bold">{{ r.responsable }}</small><h3 class="fw-bold mb-0">{{ r.n }} <small class="fs-6 text-muted">viajes</small></h3></div></div>
     {% endfor %}
 </div>
 
@@ -54,7 +54,7 @@
 </div>
 </div>
 
-<div class="modal fade" id="modalViaje" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal fade" id="modalViaje" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold">Registrar viaje</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST"><div class="modal-body">
         <label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control mb-2" value="{{ hoy }}" required>

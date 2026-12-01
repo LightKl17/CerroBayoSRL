@@ -7,13 +7,13 @@
 </div>
 
 <div class="row g-3 mb-3">
-    {% if puede('produccion') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Producción total</small><h4 class="fw-bold mb-0">{{ "{:,.2f}".format(total_prod|float) }} TM</h4></div></div>{% endif %}
-    {% if puede('ventas') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Ventas acumuladas</small><h4 class="fw-bold mb-0">{{ total_ventas|soles }}</h4></div></div>{% endif %}
-    {% if puede('empleados') or puede('asistencia') %}<div class="col-md-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Personal activo</small><h4 class="fw-bold mb-0">{{ total_emp }}</h4></div></div>{% endif %}
-    {% if puede('gastos') %}<div class="col-md-6 col-xl-4"><a href="/gastos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Gastos del mes ({{ periodo }})</small><h4 class="fw-bold mb-0">{{ gastos_mes|soles }}</h4>
+    {% if puede('produccion') %}<div class="col-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Producción total</small><h4 class="fw-bold mb-0">{{ "{:,.2f}".format(total_prod|float) }} TM</h4></div></div>{% endif %}
+    {% if puede('ventas') %}<div class="col-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Ventas acumuladas</small><h4 class="fw-bold mb-0">{{ total_ventas|soles }}</h4></div></div>{% endif %}
+    {% if puede('empleados') or puede('asistencia') %}<div class="col-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Personal activo</small><h4 class="fw-bold mb-0">{{ total_emp }}</h4></div></div>{% endif %}
+    {% if puede('gastos') %}<div class="col-6 col-xl-4"><a href="/gastos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Gastos del mes ({{ periodo }})</small><h4 class="fw-bold mb-0">{{ gastos_mes|soles }}</h4>
         {% if presupuesto_mes > 0 %}<small class="text-muted">de {{ presupuesto_mes|soles }} presupuestado</small>{% endif %}</div></a></div>{% endif %}
-    {% if puede('inventario') %}<div class="col-md-6 col-xl-4"><a href="/inventario" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Costo de inventario</small><h4 class="fw-bold mb-0">{{ valor_inventario|soles }}</h4></div></a></div>{% endif %}
-    {% if puede('costos') %}<div class="col-md-6 col-xl-4"><a href="/costos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Costo operativo total</small><h4 class="fw-bold mb-0">{{ costo_total|soles }}</h4></div></a></div>{% endif %}
+    {% if puede('inventario') %}<div class="col-6 col-xl-4"><a href="/inventario" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Costo de inventario</small><h4 class="fw-bold mb-0">{{ valor_inventario|soles }}</h4></div></a></div>{% endif %}
+    {% if puede('costos') %}<div class="col-6 col-xl-4"><a href="/costos" class="text-decoration-none text-dark"><div class="card border-0 shadow-sm p-3 kpi plata h-100"><small class="text-muted text-uppercase fw-bold">Costo operativo total</small><h4 class="fw-bold mb-0">{{ costo_total|soles }}</h4></div></a></div>{% endif %}
 </div>
 
 <div class="row g-3">
@@ -24,10 +24,10 @@
             {% set maximo = (gastos_categoria|map(attribute='total')|max) if gastos_categoria else 0 %}
             {% for g in gastos_categoria %}
             <div class="d-flex align-items-center mb-1 small">
-                <div style="width: 230px;" class="text-truncate">{{ g.nombre }}</div>
+                <div class="text-truncate barra-nombre">{{ g.nombre }}</div>
                 <div class="flex-grow-1 mx-2"><div class="progress" style="height: 14px;">
                     <div class="progress-bar bg-cobre" style="width: {{ (g.total / maximo * 100) if maximo > 0 else 0 }}%"></div></div></div>
-                <div style="width: 110px;" class="text-end fw-bold">{{ g.total|soles }}</div>
+                <div class="text-end fw-bold barra-valor">{{ g.total|soles }}</div>
             </div>
             {% endfor %}
             {% if adelantos %}<p class="small text-muted mt-2 mb-0">Adelantos recibidos:
