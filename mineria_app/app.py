@@ -5,6 +5,7 @@ from flask import Flask, render_template, session, redirect, url_for, flash, req
 from config import get_db_connection
 from auth import auth_bp
 from control_gastos import control_bp
+from edicion import edicion_bp
 from decoradores import login_required, requerir_permiso, tiene_permiso, registrar_auditoria
 from verificaciones import ejecutar_verificaciones
 from helpers import (obtener_menu_agrupado, a_numero, periodo_actual, periodo_valido, ruc_valido,
@@ -20,6 +21,7 @@ app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024   # fotos de hasta 10 MB
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(control_bp)
+app.register_blueprint(edicion_bp)
 
 DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
@@ -178,7 +180,7 @@ def modulo_produccion():
 
     cur.execute("""
         SELECT
-            p.fecha, p.turno, z.nombre AS zona, p.toneladas_extraidas,
+            p.id_produccion, p.fecha, p.turno, z.nombre AS zona, p.toneladas_extraidas,
             COUNT(DISTINCT a.id_empleado) AS obreros_presentes,
             COALESCE(SUM(a.horas_trabajadas), 0) AS total_horas_persona,
             COALESCE((SELECT SUM(al.costo) FROM alimentacion al WHERE al.fecha = p.fecha), 0) AS costo_alimentacion,

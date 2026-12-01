@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="fw-bold mb-0"><i class="bi bi-fire me-2 text-primary"></i>Control de voladuras</h2>
@@ -11,7 +12,7 @@
 <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 small">
     <thead class="table-dark"><tr><th>Fecha</th><th>Zona / labor</th><th class="text-end">Perforados</th><th class="text-end">Disparados</th>
-        <th class="text-end">Eficiencia</th><th class="text-end">Tonelaje roto</th><th>Explosivos usados</th></tr></thead>
+        <th class="text-end">Eficiencia</th><th class="text-end">Tonelaje roto</th><th>Explosivos usados</th><th></th></tr></thead>
     <tbody>
     {% for v in voladuras %}
     {% set ef = (v.taladros_disparados / v.taladros_perforados * 100) if v.taladros_perforados else 0 %}
@@ -20,8 +21,8 @@
         <td class="text-end">{{ v.taladros_perforados }}</td><td class="text-end">{{ v.taladros_disparados }}</td>
         <td class="text-end"><span class="badge {{ 'bg-success' if ef >= 95 else 'bg-danger' }}">{{ "%.1f"|format(ef) }}%</span></td>
         <td class="text-end fw-bold">{{ "%.2f"|format(v.tonelaje_estimado|float) }} TM</td>
-        <td>{{ v.explosivos or '—' }}</td></tr>
-    {% else %}<tr><td colspan="7" class="text-center py-4 text-muted">No hay voladuras registradas.</td></tr>{% endfor %}
+        <td>{{ v.explosivos or '—' }}</td><td>{{ acciones('voladuras', v.id_voladura, 'voladuras') }}</td></tr>
+    {% else %}<tr><td colspan="8" class="text-center py-4 text-muted">No hay voladuras registradas.</td></tr>{% endfor %}
     </tbody>
 </table></div></div></div>
 

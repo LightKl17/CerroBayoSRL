@@ -1,0 +1,15 @@
+{# Botones Editar (plata) y Eliminar (cobre). Solo aparecen si el rol tiene ese permiso. #}
+{% macro acciones(entidad, id, modulo, editar=True, eliminar=True) %}
+<span class="text-nowrap">
+    {% if editar and puede(modulo, 'puede_editar') %}
+    <a href="{{ url_for('edicion.editar', entidad=entidad, id_=id, volver=request.full_path) }}" class="btn btn-editar btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+    {% endif %}
+    {% if eliminar and puede(modulo, 'puede_eliminar') %}
+    <form method="POST" action="{{ url_for('edicion.eliminar', entidad=entidad, id_=id) }}" class="d-inline"
+          onsubmit="return confirm('¿Eliminar este registro? Esta acción no se puede deshacer.');">
+        <input type="hidden" name="volver" value="{{ request.full_path }}">
+        <button class="btn btn-eliminar btn-sm" title="Eliminar"><i class="bi bi-trash"></i></button>
+    </form>
+    {% endif %}
+</span>
+{% endmacro %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 {% macro soles(v) %}S/ {{ "{:,.2f}".format((v or 0)|float) }}{% endmacro %}
 
 {% block content %}
@@ -160,12 +161,12 @@
                 <div class="card-header bg-white fw-bold">Dinero recibido para la operación
                     {% for t in total_adelantos %}<span class="badge bg-warning ms-2">{{ 'US$' if t.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(t.total|float) }}</span>{% endfor %}
                 </div>
-                <table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>Fecha</th><th>Entregado por</th><th>Destino</th><th class="text-end">Monto</th><th>Observación</th></tr></thead><tbody>
+                <table class="table table-hover mb-0 small"><thead class="table-dark"><tr><th>Fecha</th><th>Entregado por</th><th>Destino</th><th class="text-end">Monto</th><th>Observación</th><th></th></tr></thead><tbody>
                 {% for a in adelantos %}
                 <tr><td>{{ a.fecha.strftime('%d/%m/%Y') }}</td><td><strong>{{ a.entregado_por }}</strong></td><td>{{ a.destino }}</td>
                     <td class="text-end fw-bold">{{ 'US$' if a.moneda == 'USD' else 'S/' }} {{ "{:,.2f}".format(a.monto|float) }}</td>
-                    <td class="text-muted">{{ a.medio or '' }} {{ a.observacion or '' }}</td></tr>
-                {% else %}<tr><td colspan="5" class="text-center text-muted py-3">Sin adelantos registrados.</td></tr>{% endfor %}
+                    <td class="text-muted">{{ a.medio or '' }} {{ a.observacion or '' }}</td><td>{{ acciones('adelantos', a.id_adelanto, 'gastos') }}</td></tr>
+                {% else %}<tr><td colspan="6" class="text-center text-muted py-3">Sin adelantos registrados.</td></tr>{% endfor %}
                 </tbody></table>
             </div>
         </div>
@@ -213,7 +214,8 @@
                 </a>
                 <div class="p-2 small"><strong>{{ r.titulo }}</strong>
                     {% if r.concepto %}<span class="d-block text-muted">Gasto: {{ r.concepto }} ({{ r.fecha_gasto.strftime('%d/%m/%Y') }})</span>{% endif %}
-                    {% if r.descripcion %}<span class="d-block text-muted">{{ r.descripcion }}</span>{% endif %}</div>
+                    {% if r.descripcion %}<span class="d-block text-muted">{{ r.descripcion }}</span>{% endif %}
+                    <div class="mt-1">{{ acciones('respaldos', r.id_respaldo, 'gastos', editar=False) }}</div></div>
             </div>
         </div>
         {% else %}<p class="text-muted">Aún no hay fotos.</p>{% endfor %}

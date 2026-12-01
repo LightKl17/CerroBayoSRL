@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -26,7 +27,7 @@
                         <th>Horómetro Actual</th>
                         <th>Último Mantenimiento</th>
                         <th>Estado</th>
-                    </tr>
+                    <th></th></tr>
                 </thead>
                 <tbody>
                     {% if equipos %}
@@ -46,11 +47,11 @@
                                     <span class="badge bg-danger">Inoperativo</span>
                                 {% endif %}
                             </td>
-                        </tr>
+                        <td>{{ acciones('maquinaria', eq.id_maquinaria, 'maquinaria') }}</td></tr>
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">No hay maquinaria registrada. Haz clic en "Registrar Nuevo Equipo".</td>
+                            <td colspan="7" class="text-center py-4 text-muted">No hay maquinaria registrada. Haz clic en "Registrar Nuevo Equipo".</td>
                         </tr>
                     {% endif %}
                 </tbody>

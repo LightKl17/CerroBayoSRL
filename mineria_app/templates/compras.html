@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -12,7 +13,7 @@
 <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 small">
     <thead class="table-dark"><tr><th>Fecha</th><th>Proveedor / RUC</th><th>Categoría</th><th>Descripción</th><th>Inventario</th>
-        <th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th>Comprobante</th></tr></thead>
+        <th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th>Comprobante</th><th></th></tr></thead>
     <tbody>
     {% for c in compras %}
     <tr>
@@ -26,8 +27,8 @@
         <td class="text-end">{{ c.precio_unitario|soles }}</td>
         <td class="text-end fw-bold">{{ c.total|soles }}{% if c.en_gastos %}<small class="d-block text-muted"><i class="bi bi-link-45deg"></i>en Gastos</small>{% endif %}</td>
         <td>{{ c.tipo_comprobante or '' }} {{ c.numero_comprobante or '' }}</td>
-    </tr>
-    {% else %}<tr><td colspan="9" class="text-center py-4 text-muted">No hay compras registradas.</td></tr>{% endfor %}
+    <td>{{ acciones('compras', c.id_compra, 'compras') }}</td></tr>
+    {% else %}<tr><td colspan="10" class="text-center py-4 text-muted">No hay compras registradas.</td></tr>{% endfor %}
     </tbody>
 </table></div></div></div>
 

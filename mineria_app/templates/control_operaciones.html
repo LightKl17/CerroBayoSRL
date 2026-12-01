@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -28,7 +29,7 @@
                         <th>Rendimiento (TM/Hora)</th>
                         <th>Costo Alimentación</th>
                         <th>Estado de Eficiencia</th>
-                    </tr>
+                    <th></th></tr>
                 </thead>
                 <tbody>
                     {% if reporte %}
@@ -53,11 +54,11 @@
                                     <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Bajo Rendimiento</span>
                                 {% endif %}
                             </td>
-                        </tr>
+                        <td>{{ acciones('produccion', fila.id_produccion, 'produccion') }}</td></tr>
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">
+                            <td colspan="9" class="text-center py-4 text-muted">
                                 No hay datos consolidados registrados. Agrega una zona en la BD y registra el primer parte diario.
                             </td>
                         </tr>

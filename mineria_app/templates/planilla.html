@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -25,6 +26,10 @@
                     </a>
                 {% endfor %}
             </div>
+            {% if id_sel and puede('planilla', 'puede_eliminar') %}
+            <div class="mt-2 small">Periodo seleccionado: {{ acciones('planillas', id_sel, 'planilla', editar=False) }}
+                <span class="text-muted">(elimina esa planilla y sus boletas; luego puedes volver a procesarla)</span></div>
+            {% endif %}
         </div>
     </div>
 </div>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -26,7 +27,7 @@
                         <th>Costo Incurrido</th>
                         <th>Costo Promedio / Persona</th>
                         <th>Responsable</th>
-                    </tr>
+                    <th></th></tr>
                 </thead>
                 <tbody>
                     {% if registros %}
@@ -46,11 +47,11 @@
                                 {% endif %}
                             </td>
                             <td>{{ r.responsable or 'No asignado' }}</td>
-                        </tr>
+                        <td>{{ acciones('alimentacion', r.id_alimentacion, 'alimentacion') }}</td></tr>
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">No hay registros de alimentación en el sistema.</td>
+                            <td colspan="8" class="text-center py-4 text-muted">No hay registros de alimentación en el sistema.</td>
                         </tr>
                     {% endif %}
                 </tbody>

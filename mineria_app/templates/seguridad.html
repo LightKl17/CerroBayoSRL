@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="fw-bold mb-0"><i class="bi bi-cone-striped me-2 text-primary"></i>Seguridad y salud (SSOMA)</h2>
@@ -9,15 +10,15 @@
 
 <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 small">
-    <thead class="table-dark"><tr><th>Fecha</th><th>Tipo</th><th>Zona</th><th>Descripción</th><th>Persona / equipo</th><th>Riesgo</th><th>Reportó</th></tr></thead>
+    <thead class="table-dark"><tr><th>Fecha</th><th>Tipo</th><th>Zona</th><th>Descripción</th><th>Persona / equipo</th><th>Riesgo</th><th>Reportó</th><th></th></tr></thead>
     <tbody>
     {% for s in incidentes %}
     <tr><td><strong>{{ s.fecha.strftime('%d/%m/%Y') }}</strong></td><td class="text-capitalize">{{ s.tipo }}</td>
         <td>{{ s.zona or '—' }}</td><td>{{ s.descripcion }}</td>
         <td>{{ s.empleado or '' }}{% if s.equipo %}<small class="d-block text-muted">Equipo {{ s.equipo }}</small>{% endif %}</td>
         <td><span class="badge {{ 'bg-danger' if s.nivel_riesgo == 'alto' else ('bg-warning' if s.nivel_riesgo == 'medio' else 'bg-secondary') }}">{{ s.nivel_riesgo|upper }}</span></td>
-        <td>{{ s.reportado_por or '—' }}</td></tr>
-    {% else %}<tr><td colspan="7" class="text-center py-4 text-muted">Sin incidentes reportados.</td></tr>{% endfor %}
+        <td>{{ s.reportado_por or '—' }}</td><td>{{ acciones('seguridad', s.id_incidente, 'seguridad') }}</td></tr>
+    {% else %}<tr><td colspan="8" class="text-center py-4 text-muted">Sin incidentes reportados.</td></tr>{% endfor %}
     </tbody>
 </table></div></div></div>
 

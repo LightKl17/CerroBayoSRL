@@ -15,7 +15,8 @@ VERIFICACIONES = [
                           AND (k.conrelid = t.oid OR k.confrelid = t.oid))"""),
     ('Relaciones', 'error', 'Usuarios sin empleado', """
         SELECT COUNT(*) FROM usuarios u WHERE NOT EXISTS (SELECT 1 FROM empleados e WHERE e.id_empleado = u.id_empleado)"""),
-    ('Relaciones', 'error', 'Empleados sin rol', "SELECT COUNT(*) FROM empleados WHERE id_rol IS NULL AND estado = 'activo'"),
+    ('Relaciones', 'error', 'Usuarios del sistema cuyo empleado no tiene rol', """
+        SELECT COUNT(*) FROM usuarios u JOIN empleados e ON e.id_empleado = u.id_empleado WHERE e.id_rol IS NULL"""),
 
     # ---------------------------------------------------------- operaciones
     ('Operaciones', 'aviso', 'Lotes de procesamiento sin producción de origen (registros antiguos)',
@@ -81,7 +82,7 @@ VERIFICACIONES = [
         SELECT COUNT(*) FROM detalle_planilla d JOIN empleados e ON e.id_empleado = d.id_empleado
         WHERE NOT e.con_seguro AND (d.aporte_pensionario > 0 OR d.essalud_empleador > 0)"""),
     ('RRHH', 'error', 'Asistencias con salida antes de la entrada', """
-        SELECT COUNT(*) FROM asistencia WHERE hora_salida IS NOT NULL AND hora_salida < hora_entrada"""),
+        SELECT COUNT(*) FROM asistencia WHERE hora_salida IS NOT NULL AND hora_salida < hora_entrada AND turno <> 'noche'"""),
 
     # ---------------------------------------------------------- finanzas
     ('Finanzas', 'aviso', 'Gastos marcados "por verificar"', "SELECT COUNT(*) FROM gastos WHERE por_verificar"),

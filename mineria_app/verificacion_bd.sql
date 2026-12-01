@@ -11,7 +11,7 @@ SELECT 1 AS n, 'Relaciones' AS grupo, 'error' AS nivel, 'Tablas sin ninguna rela
 UNION ALL
 SELECT 2 AS n, 'Relaciones' AS grupo, 'error' AS nivel, 'Usuarios sin empleado' AS verificacion, (SELECT COUNT(*) FROM usuarios u WHERE NOT EXISTS (SELECT 1 FROM empleados e WHERE e.id_empleado = u.id_empleado)) AS cantidad
 UNION ALL
-SELECT 3 AS n, 'Relaciones' AS grupo, 'error' AS nivel, 'Empleados sin rol' AS verificacion, (SELECT COUNT(*) FROM empleados WHERE id_rol IS NULL AND estado = 'activo') AS cantidad
+SELECT 3 AS n, 'Relaciones' AS grupo, 'error' AS nivel, 'Usuarios del sistema cuyo empleado no tiene rol' AS verificacion, (SELECT COUNT(*) FROM usuarios u JOIN empleados e ON e.id_empleado = u.id_empleado WHERE e.id_rol IS NULL) AS cantidad
 UNION ALL
 SELECT 4 AS n, 'Operaciones' AS grupo, 'aviso' AS nivel, 'Lotes de procesamiento sin producción de origen (registros antiguos)' AS verificacion, (SELECT COUNT(*) FROM procesamiento WHERE id_produccion IS NULL) AS cantidad
 UNION ALL
@@ -61,7 +61,7 @@ SELECT 26 AS n, 'RRHH' AS grupo, 'aviso' AS nivel, 'Empleados activos que faltan
 UNION ALL
 SELECT 27 AS n, 'RRHH' AS grupo, 'error' AS nivel, 'Boletas de empleados sin seguro con descuentos de seguro' AS verificacion, (SELECT COUNT(*) FROM detalle_planilla d JOIN empleados e ON e.id_empleado = d.id_empleado WHERE NOT e.con_seguro AND (d.aporte_pensionario > 0 OR d.essalud_empleador > 0)) AS cantidad
 UNION ALL
-SELECT 28 AS n, 'RRHH' AS grupo, 'error' AS nivel, 'Asistencias con salida antes de la entrada' AS verificacion, (SELECT COUNT(*) FROM asistencia WHERE hora_salida IS NOT NULL AND hora_salida < hora_entrada) AS cantidad
+SELECT 28 AS n, 'RRHH' AS grupo, 'error' AS nivel, 'Asistencias con salida antes de la entrada' AS verificacion, (SELECT COUNT(*) FROM asistencia WHERE hora_salida IS NOT NULL AND hora_salida < hora_entrada AND turno <> 'noche') AS cantidad
 UNION ALL
 SELECT 29 AS n, 'Finanzas' AS grupo, 'aviso' AS nivel, 'Gastos marcados "por verificar"' AS verificacion, (SELECT COUNT(*) FROM gastos WHERE por_verificar) AS cantidad
 UNION ALL

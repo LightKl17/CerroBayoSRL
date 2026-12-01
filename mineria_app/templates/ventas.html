@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -22,7 +23,7 @@
             <thead class="table-dark"><tr>
                 <th>Fecha</th><th>Cliente / RUC</th><th>Lote</th><th>Mineral</th><th class="text-end">TM</th>
                 <th class="text-end">Precio/TM</th><th class="text-end">Total</th><th>Transporte</th><th>Guía</th><th>Factura</th>
-            </tr></thead>
+            <th></th></tr></thead>
             <tbody>
             {% for v in ventas %}
             <tr>
@@ -42,9 +43,9 @@
                 <td>{% if v.numero_factura %}<code>{{ v.numero_factura }}</code>
                     {% elif puede('facturacion', 'puede_crear') %}<a class="btn btn-sm btn-crear" href="{{ url_for('modulo_facturacion', id_venta=v.id_venta) }}">Facturar</a>
                     {% else %}<span class="badge bg-danger">Pendiente</span>{% endif %}</td>
-            </tr>
+            <td>{{ acciones('ventas', v.id_venta, 'ventas') }}</td></tr>
             {% else %}
-            <tr><td colspan="10" class="text-center py-4 text-muted">No hay ventas registradas.</td></tr>
+            <tr><td colspan="11" class="text-center py-4 text-muted">No hay ventas registradas.</td></tr>
             {% endfor %}
             </tbody>
         </table>

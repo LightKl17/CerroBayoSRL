@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <h2 class="fw-bold mb-0"><i class="bi bi-journal-check me-2 text-primary"></i>Consumo diario</h2>
@@ -36,13 +37,15 @@
         {% endif %}
         {% if d.consumos %}
         <table class="table table-sm mb-0 small align-middle">
-            <thead><tr><th>Área</th><th>Insumo</th><th class="text-end">Cantidad</th><th class="text-end">Costo</th><th>Máquina / responsable</th><th>Obs.</th></tr></thead>
+            <thead><tr><th>Área</th><th>Insumo</th><th class="text-end">Cantidad</th><th class="text-end">Costo</th><th>Máquina / responsable</th><th>Obs.</th><th></th></tr></thead>
             <tbody>
             {% for c in d.consumos %}
             <tr><td><span class="badge bg-secondary text-capitalize">{{ c.area }}</span></td><td>{{ c.nombre_item }}</td>
                 <td class="text-end">{{ c.cantidad }} {{ c.unidad_medida or '' }}</td>
                 <td class="text-end">S/ {{ "{:,.2f}".format(c.costo|float) }}</td>
-                <td>{{ c.maquina or '' }} {{ c.responsable or '' }}</td><td class="text-muted">{{ c.observacion or '' }}</td></tr>
+                <td>{{ c.maquina or '' }} {{ c.responsable or '' }}</td><td class="text-muted">{{ c.observacion or '' }}</td>
+                <td>{% if not c.id_alimentacion and not c.id_voladura %}{{ acciones('consumo_diario', c.id_consumo, 'consumo_diario') }}
+                    {% else %}<small class="text-muted" title="Se corrige desde el comedor o la voladura">{{ 'Comedor' if c.id_alimentacion else 'Voladura' }}</small>{% endif %}</td></tr>
             {% endfor %}
             </tbody>
         </table>

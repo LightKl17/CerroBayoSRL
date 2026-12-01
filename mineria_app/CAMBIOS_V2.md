@@ -37,6 +37,12 @@ Las fotos que subas desde la app se guardan dentro de la base de datos (en Rende
 
 **Verificación de integridad**: Auditoría → "Verificar integridad de datos" corre 34 controles (relaciones, toneladas, stock, planilla, ventas, guías y facturas) y muestra con qué tablas se relaciona cada tabla. Es lo mismo que `verificacion_bd.sql`.
 
+**Editar y eliminar en todos los módulos** (botón plata = editar, botón cobre = eliminar):
+- Solo el **Gerente General** y la **Subgerente** pueden eliminar. Editar lo pueden hacer los roles con permiso de edición en ese módulo.
+- Las correcciones mantienen todo cuadrado: si editas o borras una compra, un consumo, una comida o una voladura, el inventario se ajusta;
+  la maquila y el mantenimiento actualizan su gasto; una venta con guía o factura no cambia de cliente, RUC ni toneladas
+  hasta que elimines esos documentos; un empleado con historial no se borra (se pone "inactivo").
+
 **Permisos**: el panel principal y los botones de crear/editar solo aparecen si el rol tiene ese permiso.
 
 **Auditoría y logs**: se registra cada inicio de sesión y cada registro o error, con usuario, módulo, resultado e IP; con filtros.
