@@ -75,21 +75,6 @@ def modulo_tablero():
                     GROUP BY 1, 2 ORDER BY total DESC LIMIT 10;""", dict(f, proveedor=None))
     proveedores = [dict(r, total=float(r['total'])) for r in cur.fetchall()]
 
-    # Evolución en el tiempo: por día si el rango es corto, por mes si es largo
-    por_dia = (f['hasta'] - f['desde']).days <= 62
-    formato = 'YYYY-MM-DD' if por_dia else 'YYYY-MM'
-    cur.execute(f"""SELECT TO_CHAR(g.fecha, '{formato}') AS periodo, c.nombre AS categoria, SUM(g.monto) AS total
-                    FROM gastos g JOIN categorias_gasto c ON c.id_categoria = g.id_categoria
-                    WHERE {w} GROUP BY 1, 2 ORDER BY 1;""", f)
-    filas = cur.fetchall()
-    periodos = sorted({r['periodo'] for r in filas})
-    top = [c['nombre'] for c in por_categoria if c['total'] > 0][:6]
-    series = {n: [0.0] * len(periodos) for n in top + ['Otras']}
-    for r in filas:
-        nombre = r['categoria'] if r['categoria'] in top else 'Otras'
-        series[nombre][periodos.index(r['periodo'])] += float(r['total'])
-    evolucion = {'periodos': periodos, 'series': [{'nombre': n, 'datos': v} for n, v in series.items() if any(v)]}
-
     cur.execute("""
         SELECT m.mes, COALESCE(p.tm, 0) AS tm, COALESCE(v.ventas, 0) AS ventas, COALESCE(g.gastos, 0) AS gastos FROM
           (SELECT DISTINCT TO_CHAR(d, 'YYYY-MM') AS mes FROM generate_series(%(desde)s::date, %(hasta)s::date, '1 month') d
@@ -100,9 +85,21 @@ def modulo_tablero():
         ORDER BY m.mes;""", f)
     mensual = [dict(r, tm=float(r['tm']), ventas=float(r['ventas']), gastos=float(r['gastos'])) for r in cur.fetchall()]
 
-    cur.execute("""SELECT area, SUM(cantidad * costo_unitario) AS total FROM consumo_diario
-                   WHERE fecha BETWEEN %(desde)s AND %(hasta)s GROUP BY area ORDER BY total DESC;""", f)
-    consumo = [dict(r, total=float(r['total'])) for r in cur.fetchall()]
+    # KPI: gastos con sustento (comprobante). Meta: 80 % del monto.
+    CON_COMPROBANTE = """((g.tipo_comprobante IS NOT NULL AND g.tipo_comprobante <> 'Efectivo')
+                          OR NULLIF(TRIM(g.numero_comprobante), '') IS NOT NULL)"""
+    cur.execute(f"""SELECT c.id_categoria AS id, c.nombre,
+                           COALESCE(SUM(g.monto) FILTER (WHERE {CON_COMPROBANTE}), 0) AS con,
+                           COALESCE(SUM(g.monto) FILTER (WHERE NOT {CON_COMPROBANTE}), 0) AS sin
+                    FROM categorias_gasto c JOIN gastos g ON g.id_categoria = c.id_categoria AND {_where(f_sin_cat)}
+                    GROUP BY c.id_categoria ORDER BY SUM(g.monto) DESC;""", f_sin_cat)
+    sustento = [dict(r, con=float(r['con']), sin=float(r['sin'])) for r in cur.fetchall()]
+    cur.execute(f"SELECT COALESCE(SUM(g.monto) FILTER (WHERE {CON_COMPROBANTE}), 0) AS con FROM gastos g WHERE {w};", f)
+    con_comprobante = float(cur.fetchone()['con'])
+    cur.execute("""SELECT COALESCE(SUM(monto), 0) AS t FROM presupuestos
+                   WHERE periodo BETWEEN TO_CHAR(%(desde)s::date, 'YYYY-MM') AND TO_CHAR(%(hasta)s::date, 'YYYY-MM')
+                     AND (%(categoria)s::int IS NULL OR id_categoria = %(categoria)s::int);""", f)
+    presupuesto = float(cur.fetchone()['t'])
 
     cur.execute(f"""SELECT g.fecha, c.nombre AS categoria, g.subcategoria, g.concepto, g.proveedor, g.monto, g.por_verificar
                     FROM gastos g JOIN categorias_gasto c ON c.id_categoria = g.id_categoria
@@ -123,8 +120,11 @@ def modulo_tablero():
                            promedio=(total / k['dias']) if k['dias'] else 0, ventas=ventas, toneladas=toneladas,
                            costo_tm=(total / toneladas) if toneladas else 0, adelantos=adelantos,
                            por_categoria=por_categoria, por_sub=por_sub, proveedores=proveedores,
-                           evolucion=evolucion, por_dia=por_dia, mensual=mensual, consumo=consumo, mayores=mayores,
-                           nombre_cat=nombre_cat, nombre_prov=nombre_prov)
+                           mensual=mensual, mayores=mayores,
+                           nombre_cat=nombre_cat, nombre_prov=nombre_prov, sustento=sustento,
+                           con_comprobante=con_comprobante, sin_comprobante=total - con_comprobante,
+                           pct_comprobante=(con_comprobante / total * 100) if total else 0, META_COMPROBANTE=80,
+                           presupuesto=presupuesto)
 
 
 @tablero_bp.route('/tablero/exportar.csv')

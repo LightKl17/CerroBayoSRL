@@ -18,7 +18,7 @@
 - Proveedores e insumos escritos distinto ("Mercado Huaraz", "mercado huaraz sac") se reconocen como el mismo y no se duplican.
 - Pantalla para unir los parecidos y botón "Estandarizar todo".
 
-**Tablero de análisis (tipo Power BI)** — menú Finanzas → Tablero: filtros por fechas, categoría y proveedor; gráficos que se filtran al tocarlos; exportar a Excel / Power BI.
+**Tablero de análisis (tipo Power BI)** — menú Finanzas → Tablero, y acceso directo desde el Panel principal. Diseño oscuro con tarjetas rojo/verde/naranja; KPI "% de gastos con comprobante" con medidor y meta de 80 %; dona por categoría, gastos y ventas por mes, con/sin comprobante por categoría, proveedores, subcategorías y evolución. Los gráficos se filtran al tocarlos y se puede exportar a Excel / Power BI.
 
 **Leer foto con IA** — en Gastos: se sube la foto de una hoja del cuaderno o de una boleta, la IA propone cada gasto con categoría, y una persona revisa antes de guardar.
 

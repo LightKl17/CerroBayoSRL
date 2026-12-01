@@ -6,6 +6,23 @@
     <span class="badge bg-dark fs-6">Rol: {{ rol | replace('_', ' ') | upper }}</span>
 </div>
 
+{% if puede('tablero') %}
+<a href="{{ url_for('tablero.modulo_tablero') }}" class="text-decoration-none d-block mb-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded-3" style="background: #1f1f1f; color: #f2f2f2;">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-flex gap-1" aria-hidden="true">
+                <span style="width: 10px; height: 34px; background: #d13438; border-radius: 2px;"></span>
+                <span style="width: 10px; height: 24px; background: #13a538; border-radius: 2px; align-self: flex-end;"></span>
+                <span style="width: 10px; height: 30px; background: #ff9a1f; border-radius: 2px; align-self: flex-end;"></span>
+            </div>
+            <div><div class="fw-bold">Tablero de análisis</div>
+                <small style="color: #a6a6a6;">Gráficos tipo Power BI: gastos por categoría, proveedor, mes y % con comprobante.</small></div>
+        </div>
+        <span class="btn btn-sm fw-bold" style="background: #ff9a1f; color: #141414;">Ver tablero <i class="bi bi-arrow-right"></i></span>
+    </div>
+</a>
+{% endif %}
+
 <div class="row g-3 mb-3">
     {% if puede('produccion') %}<div class="col-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi h-100"><small class="text-muted text-uppercase fw-bold">Producción total</small><h4 class="fw-bold mb-0">{{ "{:,.2f}".format(total_prod|float) }} TM</h4></div></div>{% endif %}
     {% if puede('ventas') %}<div class="col-6 col-xl-4"><div class="card border-0 shadow-sm p-3 kpi oro h-100"><small class="text-muted text-uppercase fw-bold">Ventas acumuladas</small><h4 class="fw-bold mb-0">{{ total_ventas|soles }}</h4></div></div>{% endif %}
