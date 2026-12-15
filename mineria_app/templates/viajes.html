@@ -19,7 +19,7 @@
 <div class="col-lg-9">
 <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 small">
-    <thead class="table-dark"><tr><th>Fecha</th><th>Responsable</th><th>Destino</th><th>Qué llevó / motivo</th><th>Vehículo</th><th class="text-end">Gastos de ese día</th><th></th></tr></thead>
+    <thead class="table-dark"><tr><th>Fecha</th><th>Responsable</th><th>Destino</th><th>Qué llevó / motivo</th><th>Vehículo</th><th class="text-end">Gastos de ese día <small class="d-block fw-normal">toca el monto para corregir</small></th><th></th></tr></thead>
     <tbody>
     {% for v in viajes %}
     <tr>
@@ -28,7 +28,7 @@
         <td><span class="badge {{ 'bg-warning' if v.destino == 'ECB' else 'bg-secondary' }}">{{ v.destino }}</span></td>
         <td>{{ v.detalle or '—' }}{% if v.por_verificar %} <span class="badge bg-danger">Por verificar</span>{% endif %}</td>
         <td>{{ v.vehiculo or '' }}</td>
-        <td class="text-end">{% if v.gasto_dia > 0 and puede('gastos') %}<a href="{{ url_for('control.modulo_gastos', periodo=v.fecha.strftime('%Y-%m')) }}">S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}</a>{% elif v.gasto_dia > 0 %}S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}{% else %}—{% endif %}</td>
+        <td class="text-end">{% if v.gasto_dia > 0 and puede('gastos') %}<a href="{{ url_for('control.modulo_gastos', dia=v.fecha.isoformat()) }}" title="Ver y corregir los gastos de ese día">S/ {{ "{:,.2f}".format(v.gasto_dia|float) }} <i class="bi bi-pencil-square"></i></a>{% elif v.gasto_dia > 0 %}S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}{% else %}—{% endif %}</td>
     <td>{{ acciones('viajes', v.id_viaje, 'viajes') }}</td></tr>
     {% else %}<tr><td colspan="7" class="text-center text-muted py-4">No hay viajes registrados.</td></tr>{% endfor %}
     </tbody>

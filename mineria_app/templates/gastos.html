@@ -66,6 +66,8 @@
         {% endfor %}
     </div>
 
+    {% if dia %}<div class="alert alert-warning py-2 small">Mostrando solo los gastos del <strong>{{ dia[8:10] }}/{{ dia[5:7] }}/{{ dia[:4] }}</strong>.
+        Para corregir un costo, toca el lápiz <i class="bi bi-pencil"></i> de ese gasto. · <a href="?periodo={{ periodo }}">Ver todo el mes</a></div>{% endif %}
     {% if id_cat or solo_verificar %}
     <div class="alert alert-light border py-2">Filtro activo{% if solo_verificar %}: <strong>por verificar</strong>{% endif %}.
         <a href="?periodo={{ periodo }}">Quitar filtro</a></div>
