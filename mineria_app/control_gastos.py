@@ -374,6 +374,12 @@ def modulo_viajes():
         ORDER BY v.fecha DESC, v.id_viaje DESC;
     """)
     viajes = cur.fetchall()
+    # Quien hace los viajes (César): viene marcado en el formulario
+    cur.execute("""SELECT COALESCE(
+                       (SELECT id_empleado FROM viajes WHERE id_empleado IS NOT NULL GROUP BY id_empleado ORDER BY COUNT(*) DESC LIMIT 1),
+                       (SELECT id_empleado FROM empleados WHERE fn_clave(nombres) LIKE 'cesar%%' AND estado = 'activo' ORDER BY id_empleado LIMIT 1)
+                   ) AS id;""")
+    id_habitual = cur.fetchone()['id']
     cur.execute("SELECT responsable, COUNT(*) AS n FROM viajes GROUP BY responsable ORDER BY n DESC;")
     por_responsable = cur.fetchall()
     cur.execute("SELECT id_respaldo, titulo, archivo, tipo_mime FROM respaldos WHERE modulo = 'viajes' ORDER BY fecha_subida DESC;")
@@ -383,7 +389,7 @@ def modulo_viajes():
     personal = cur.fetchall()
     cur.close()
     conn.close()
-    return render_template('viajes.html', viajes=viajes, por_responsable=por_responsable,
+    return render_template('viajes.html', id_habitual=id_habitual, viajes=viajes, por_responsable=por_responsable,
                            respaldos=respaldos, personal=personal, hoy=date.today().isoformat())
 
 

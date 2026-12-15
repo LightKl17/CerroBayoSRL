@@ -11,6 +11,7 @@ from limpieza import limpieza_bp
 from tablero import tablero_bp
 from lectura_ia import lectura_bp
 from offline import offline_bp
+from combustibles import combustibles_bp
 from decoradores import login_required, requerir_permiso, tiene_permiso, registrar_auditoria
 from verificaciones import ejecutar_verificaciones
 from helpers import (obtener_menu_agrupado, a_numero, periodo_actual, periodo_con_datos, periodo_valido, ruc_valido,
@@ -35,6 +36,7 @@ app.register_blueprint(sugerencias_bp)
 app.register_blueprint(limpieza_bp)
 app.register_blueprint(tablero_bp)
 app.register_blueprint(lectura_bp)
+app.register_blueprint(combustibles_bp)
 app.register_blueprint(offline_bp)   # debe ir antes del registro de auditoría
 
 DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
@@ -666,6 +668,17 @@ def editar_empleado():
 # ---------------------------------------------------------------------
 # COMPRAS → INVENTARIO → GASTOS
 # ---------------------------------------------------------------------
+# Rubros de compra (pestañas en Compras): clave, nombre, ícono, categorías de gasto que entran
+RUBROS_COMPRA = [
+    ('alimentacion', 'Alimentación', 'bi-basket', ['ALI']),
+    ('epp', 'Implementos de seguridad', 'bi-cone-striped', ['EPP']),
+    ('aceros', 'Aceros y herramientas', 'bi-hammer', ['ACE']),
+    ('combustible', 'Combustible', 'bi-fuel-pump', ['GAS', 'GASO', 'MAQ']),
+    ('medicina', 'Medicina', 'bi-capsule', ['MED']),
+    ('campamento', 'Campamento y limpieza', 'bi-house-door', ['CAMP']),
+]
+
+
 @app.route('/compras', methods=['GET', 'POST'])
 @login_required
 @requerir_permiso('compras', 'puede_ver')
@@ -777,15 +790,40 @@ def modulo_compras():
             flash(f'Error al registrar la compra: {e}', 'danger')
         cur.close()
         conn.close()
-        return redirect(url_for('modulo_compras'))
+        return redirect(url_for('modulo_compras', rubro=request.form.get('rubro') or None))
 
     cur.execute("""
-        SELECT c.*, i.codigo_item, i.nombre_item, i.unidad_medida AS unidad_item,
+        SELECT c.*, i.codigo_item, i.nombre_item, i.unidad_medida AS unidad_item, cg.codigo AS codigo_categoria,
                EXISTS (SELECT 1 FROM gastos g WHERE g.id_compra = c.id_compra) AS en_gastos
         FROM compras c LEFT JOIN inventario i ON i.id_item = c.id_item
+        LEFT JOIN categorias_gasto cg ON cg.id_categoria = c.id_categoria
         ORDER BY c.fecha DESC, COALESCE(c.id_documento, 0) DESC, c.id_compra;
     """)
-    lineas = cur.fetchall()
+    todas = cur.fetchall()
+    # Compras separadas por rubro (pestañas): cada línea cae en el rubro de su categoría
+    def rubro_de(linea):
+        for clave, _, _, codigos in RUBROS_COMPRA:
+            if linea['codigo_categoria'] in codigos:
+                return clave
+        return 'otros'
+    rubros = []
+    for clave, nombre, icono, codigos in RUBROS_COMPRA + [('otros', 'Otros', 'bi-three-dots', [])]:
+        del_rubro = [l for l in todas if rubro_de(l) == clave]
+        subtotales = {}
+        for l in del_rubro:
+            subtotales[l['subcategoria'] or 'Sin subcategoría'] = subtotales.get(l['subcategoria'] or 'Sin subcategoría', 0) + float(l['total'] or 0)
+        rubros.append({'clave': clave, 'nombre': nombre, 'icono': icono, 'codigos': codigos,
+                       'total': sum(float(l['total'] or 0) for l in del_rubro), 'n': len(del_rubro),
+                       'subtotales': sorted(subtotales.items(), key=lambda x: -x[1])})
+    # Lo anotado en Gastos para las categorías de cada rubro (incluye cuaderno, combustibles, etc.)
+    cur.execute("""SELECT c.codigo, c.id_categoria, COALESCE(SUM(g.monto), 0) AS total FROM categorias_gasto c
+                   LEFT JOIN gastos g ON g.id_categoria = c.id_categoria GROUP BY c.codigo, c.id_categoria;""")
+    en_gastos = {r['codigo']: r for r in cur.fetchall()}
+    for r in rubros:
+        r['en_gastos'] = sum(float(en_gastos[c]['total']) for c in r['codigos'] if c in en_gastos)
+        r['id_cat_gastos'] = en_gastos[r['codigos'][0]]['id_categoria'] if len(r['codigos']) == 1 and r['codigos'][0] in en_gastos else None
+    rubro = request.args.get('rubro') if request.args.get('rubro') in [r['clave'] for r in rubros] else None
+    lineas = [l for l in todas if not rubro or rubro_de(l) == rubro]
     # Agrupa las líneas por comprobante (las compras antiguas quedan como documentos de una línea)
     documentos, por_doc = [], {}
     for l in lineas:
@@ -804,7 +842,12 @@ def modulo_compras():
     proveedores = cur.fetchall()
     cur.close()
     conn.close()
-    return render_template('compras.html', documentos=documentos, catalogo=catalogo, items=items,
+    rubro_actual = next((r for r in rubros if r['clave'] == rubro), None)
+    if rubro_actual:
+        cats_rubro = [c['id'] for c in catalogo['categorias'] if c['codigo'] in rubro_actual['codigos']]
+        rubro_actual['id_categoria'] = cats_rubro[0] if len(cats_rubro) == 1 else ''
+    return render_template('compras.html', documentos=documentos, catalogo=catalogo, items=items, rubros=rubros,
+                           rubro=rubro_actual, total_compras=sum(float(l['total'] or 0) for l in todas),
                            proveedores=proveedores, tipos_comprobante=TIPOS_COMPROBANTE, hoy=date.today().isoformat())
 
 

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from '_acciones.html' import acciones with context %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h2 class="fw-bold mb-0"><i class="bi bi-fuel-pump me-2 text-primary"></i>Combustibles</h2>
+    <div class="d-flex flex-wrap gap-2">
+        <form method="GET" class="d-flex gap-2">
+            {% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
+            <select name="periodo" class="form-select" onchange="this.form.submit()">
+                <option value="todos" {{ 'selected' if periodo == 'todos' }}>Todos los meses</option>
+                {% for p in periodos %}<option value="{{ p }}" {{ 'selected' if p == periodo }}>{{ p }}</option>{% endfor %}
+            </select>
+        </form>
+        {% if puede('combustibles', 'puede_crear') %}
+        <button class="btn btn-crear fw-bold text-nowrap" data-bs-toggle="modal" data-bs-target="#modalCombustible"><i class="bi bi-plus-circle me-1"></i> Registrar combustible</button>
+        {% endif %}
+    </div>
+</div>
+<p class="small text-muted">Registro de gas para cocina, gasolina, petróleo y lubricantes. Cada registro se anota solo en Gastos con su categoría.</p>
+
+<div class="row g-3 mb-3">
+    {% for nombre, t in tipos.items() %}
+    {% set r = por_tipo.get(nombre) %}
+    <div class="col-6 col-lg-3">
+        <a href="?periodo={{ periodo }}{{ '' if tipo == nombre else '&tipo=' ~ nombre|urlencode }}" class="text-decoration-none text-dark">
+        <div class="card border-0 shadow-sm p-3 h-100 {{ 'border border-2 border-warning' if tipo == nombre }}" style="border-left: 5px solid {{ t[4] }} !important;">
+            <small class="text-muted text-uppercase fw-bold"><i class="bi {{ t[3] }} me-1" style="color: {{ t[4] }};"></i>{{ nombre }}</small>
+            <h4 class="fw-bold mb-0">{{ (r.total if r else 0)|soles }}</h4>
+            <small class="text-muted">{% if r %}{{ "{:,.2f}".format(r.cantidad|float) }} {{ r.unidad }} · {{ r.n }} registro(s){% else %}Sin registros{% endif %}</small>
+        </div></a>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="row g-3">
+<div class="col-lg-8">
+    {% if tipo %}<div class="alert alert-light border py-2 small">Mostrando solo <strong>{{ tipo }}</strong> · <a href="?periodo={{ periodo }}">Ver todos</a></div>{% endif %}
+    <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-dark"><tr><th>Fecha</th><th>Tipo</th><th>Para qué / equipo</th><th class="text-end">Cantidad</th><th class="text-end">P. unit.</th><th class="text-end">Total</th><th>Proveedor</th><th></th></tr></thead>
+        <tbody>
+        {% for c in registros %}
+        <tr><td class="text-nowrap">{{ c.fecha.strftime('%d/%m/%Y') }}</td>
+            <td><span class="badge" style="background: {{ tipos[c.tipo][4] }};">{{ c.tipo }}</span></td>
+            <td>{{ c.uso or '—' }}{% if c.codigo_maquina %} <code>{{ c.codigo_maquina }}</code>{% endif %}
+                {% if c.responsable %}<small class="d-block text-muted">{{ c.responsable }}</small>{% endif %}</td>
+            <td class="text-end text-nowrap">{{ "{:,.2f}".format(c.cantidad|float) }} {{ c.unidad }}</td>
+            <td class="text-end">{{ c.precio_unitario|soles }}</td>
+            <td class="text-end fw-bold">{{ c.total|soles }}</td>
+            <td>{{ c.proveedor or '' }}{% if c.tipo_comprobante %}<small class="d-block text-muted">{{ c.tipo_comprobante }} {{ c.numero_comprobante or '' }}</small>{% endif %}</td>
+            <td>{{ acciones('combustibles', c.id_combustible, 'combustibles') }}</td></tr>
+        {% else %}<tr><td colspan="8" class="text-center text-muted py-4">No hay combustibles registrados en este periodo.</td></tr>{% endfor %}
+        </tbody>
+    </table></div></div></div>
+</div>
+<div class="col-lg-4">
+    <div class="card border-0 shadow-sm p-3 mb-3">
+        <h6 class="fw-bold">Consumo por equipo / uso</h6>
+        {% for u in por_uso %}
+        <div class="d-flex justify-content-between small border-bottom py-1"><span>{{ u.uso }} <small class="text-muted">· {{ u.tipo }}</small></span>
+            <span class="text-end text-nowrap"><strong>{{ u.total|soles }}</strong><small class="d-block text-muted">{{ "{:,.2f}".format(u.cantidad|float) }} {{ u.unidad }}</small></span></div>
+        {% else %}<p class="small text-muted mb-0">Sin datos.</p>{% endfor %}
+    </div>
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold mb-1">Total en Gastos</h6>
+        <small class="text-muted d-block mb-2">Incluye lo anotado directo en Gastos y en Compras.</small>
+        {% for g in en_gastos %}
+        <div class="d-flex justify-content-between small py-1"><span>{{ g.nombre }}</span><strong>{{ g.total|soles }}</strong></div>
+        {% endfor %}
+        <div class="d-flex justify-content-between border-top pt-1 mt-1"><span class="fw-bold">Total</span><strong>{{ total_gastos|soles }}</strong></div>
+    </div>
+</div>
+</div>
+
+<!-- MODAL: REGISTRAR COMBUSTIBLE -->
+<div class="modal fade" id="modalCombustible" tabindex="-1"><div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-fuel-pump me-2"></i>Registrar combustible</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+    <form method="POST" id="formCombustible"><div class="modal-body">
+        <label class="form-label fw-bold">Tipo</label>
+        <div class="d-grid gap-2 mb-3" style="grid-template-columns: 1fr 1fr;">
+            {% for nombre, t in tipos.items() %}
+            <input type="radio" class="btn-check" name="tipo" id="tipo{{ loop.index }}" value="{{ nombre }}" data-unidad="{{ t[1] }}" {{ 'checked' if loop.first }} required>
+            <label class="btn btn-outline-secondary text-start" for="tipo{{ loop.index }}"><i class="bi {{ t[3] }} me-1" style="color: {{ t[4] }};"></i>{{ nombre }}</label>
+            {% endfor %}
+        </div>
+        <div class="row g-2">
+            <div class="col-6"><label class="form-label fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
+            <div class="col-6"><label class="form-label fw-bold">Para qué / equipo</label><input type="text" name="uso" class="form-control" data-sugerir="uso_combustible" placeholder="Cocina, camioneta, scoop…"></div>
+            <div class="col-4"><label class="form-label fw-bold">Cantidad</label><input type="number" step="any" min="0" inputmode="decimal" name="cantidad" class="form-control" id="cbCant" required></div>
+            <div class="col-4"><label class="form-label fw-bold">Unidad</label>
+                <select name="unidad" class="form-select" id="cbUnidad">{% for u in unidades %}<option>{{ u }}</option>{% endfor %}</select></div>
+            <div class="col-4"><label class="form-label fw-bold">Precio S/</label><input type="number" step="any" min="0" inputmode="decimal" name="precio_unitario" class="form-control" id="cbPrecio" placeholder="por unidad" required></div>
+            <div class="col-12 text-end">Total: <strong id="cbTotal">S/ 0.00</strong></div>
+            <div class="col-12"><label class="form-label fw-bold">Máquina <span class="fw-normal text-muted">(opcional)</span></label>
+                <select name="id_maquinaria" class="form-select"><option value="">—</option>{% for m in maquinas %}<option value="{{ m.id_maquinaria }}">{{ m.codigo }} - {{ m.nombre }}</option>{% endfor %}</select></div>
+            <div class="col-12"><label class="form-label fw-bold">Proveedor / grifo <span class="fw-normal text-muted">(opcional)</span></label>
+                <input type="text" name="proveedor" class="form-control" list="cbProv"><datalist id="cbProv">{% for p in proveedores %}<option value="{{ p }}">{% endfor %}</datalist></div>
+            <div class="col-6"><label class="form-label fw-bold">Comprobante</label>
+                <select name="tipo_comprobante" class="form-select"><option value="">—</option>{% for t in tipos_comprobante %}<option>{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-6"><label class="form-label fw-bold">N°</label><input type="text" name="numero_comprobante" class="form-control"></div>
+            <div class="col-12"><label class="form-label fw-bold">Responsable <span class="fw-normal text-muted">(opcional)</span></label><input type="text" name="responsable" class="form-control" data-sugerir="responsable"></div>
+            <div class="col-12"><input type="text" name="observacion" class="form-control" placeholder="Observación (opcional)"></div>
+        </div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-crear fw-bold px-4"><i class="bi bi-save me-1"></i>Guardar</button></div>
+    </form>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<style>
+    #formCombustible .btn-check + label { background: #fff; }
+    #formCombustible .btn-check:checked + label { background: #1f1f1f; color: #fff; border-color: #d4af37; box-shadow: inset 0 -3px 0 #d4af37; font-weight: 700; }
+</style>
+<script>
+(function () {
+    var cant = document.getElementById('cbCant'), precio = document.getElementById('cbPrecio'), unidad = document.getElementById('cbUnidad');
+    function total() { document.getElementById('cbTotal').textContent = 'S/ ' + ((parseFloat(cant.value) || 0) * (parseFloat(precio.value) || 0)).toFixed(2); }
+    cant.addEventListener('input', total); precio.addEventListener('input', total);
+    document.querySelectorAll('input[name=tipo]').forEach(function (r) {
+        r.addEventListener('change', function () { unidad.value = r.dataset.unidad; });
+    });
+    var marcado = document.querySelector('input[name=tipo]:checked'); if (marcado) unidad.value = marcado.dataset.unidad;
+})();
+</script>
+{% endblock %}

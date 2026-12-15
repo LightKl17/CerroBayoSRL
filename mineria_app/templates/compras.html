@@ -2,14 +2,61 @@
 {% from '_acciones.html' import acciones with context %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="fw-bold mb-0"><i class="bi bi-cart-check me-2 text-primary"></i>Compras e insumos</h2>
-    {% if puede('compras', 'puede_crear') %}
-    <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-plus-circle me-1"></i> Registrar compra</button>
-    {% endif %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+    <h2 class="fw-bold mb-0"><i class="bi bi-cart-check me-2 text-primary"></i>Compras{{ (' · ' ~ rubro.nombre) if rubro }}</h2>
+    <div class="d-flex flex-wrap gap-2">
+        {% if rubro and rubro.clave == 'combustible' and puede('combustibles') %}
+        <a href="{{ url_for('combustibles.modulo_combustibles') }}" class="btn btn-editar fw-bold"><i class="bi bi-fuel-pump me-1"></i> Registro de combustibles</a>
+        {% endif %}
+        {% if puede('compras', 'puede_crear') %}
+        <button class="btn btn-crear fw-bold" data-bs-toggle="modal" data-bs-target="#modalCompra"><i class="bi bi-plus-circle me-1"></i>
+            {{ ('Compra de ' ~ rubro.nombre|lower) if rubro and rubro.clave != 'otros' else 'Registrar compra' }}</button>
+        {% endif %}
+    </div>
 </div>
+
+<!-- Pestañas por rubro -->
+<div class="rubros d-flex gap-2 overflow-auto pb-2 mb-3">
+    <a href="{{ url_for('modulo_compras') }}" class="rubro {{ 'activo' if not rubro }}"><i class="bi bi-grid"></i> Todas<small>{{ total_compras|soles }}</small></a>
+    {% for r in rubros %}
+    <a href="{{ url_for('modulo_compras', rubro=r.clave) }}" class="rubro {{ 'activo' if rubro and rubro.clave == r.clave }}">
+        <i class="bi {{ r.icono }}"></i> {{ r.nombre }}<small>{{ r.total|soles }}</small></a>
+    {% endfor %}
+</div>
+<style>
+    .rubros .rubro { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; padding: .45rem .8rem; border-radius: 8px;
+                     background: #fff; border: 1px solid #e3ddd0; color: var(--carbon, #2b2f36) !important; text-decoration: none; font-weight: 600; font-size: .88rem; }
+    .rubros .rubro small { font-weight: 500; color: #8a8f98; font-size: .75rem; }
+    .rubros .rubro i { color: var(--cobre, #b87333); }
+    .rubros .rubro.activo { background: #1f1f1f; border-color: #1f1f1f; color: #fff !important; box-shadow: inset 0 -3px 0 #d4af37; }
+    .rubros .rubro.activo small { color: #f0d478; }
+</style>
+
+{% if rubro %}
+<div class="card border-0 shadow-sm p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h6 class="fw-bold mb-0">Compras de {{ rubro.nombre|lower }}</h6><span class="badge bg-warning fs-6">{{ rubro.total|soles }} · {{ rubro.n }} línea(s)</span>
+    </div>
+    {% if rubro.codigos and puede('gastos') %}
+    <div class="small mb-2">Gastado en total en {{ rubro.nombre|lower }} (Gastos, cuaderno, combustibles y compras):
+        <strong>{{ rubro.en_gastos|soles }}</strong>
+        {% if rubro.id_cat_gastos %}· <a href="{{ url_for('control.modulo_gastos', periodo='todos', categoria=rubro.id_cat_gastos) }}">ver en Gastos</a>
+        {% elif rubro.clave == 'combustible' and puede('combustibles') %}· <a href="{{ url_for('combustibles.modulo_combustibles', periodo='todos') }}">ver en Combustibles</a>{% endif %}</div>
+    {% endif %}
+    {% if rubro.subtotales %}
+    <div class="d-flex flex-wrap gap-2">
+        {% for nombre, monto in rubro.subtotales %}
+        <span class="border rounded px-2 py-1 small bg-light">{{ nombre }} <strong class="ms-1">{{ monto|soles }}</strong></span>
+        {% endfor %}
+    </div>
+    {% else %}<p class="small text-muted mb-0">Aún no hay compras en este rubro.</p>{% endif %}
+    {% if rubro.clave == 'combustible' %}<p class="small text-muted mb-0 mt-2">Aquí salen los combustibles comprados como parte de una compra.
+        El gas, la gasolina y el petróleo del día a día se anotan en el menú <strong>Combustibles</strong>.</p>{% endif %}
+</div>
+{% else %}
 <p class="small text-muted">Una compra es un comprobante (boleta, factura o nota) con todo lo que se compró junto.
-   Cada línea suma stock en Inventario y se anota en Gastos con su categoría.</p>
+   Cada línea suma stock en Inventario y se anota en Gastos con su categoría. Elige un rubro para ver solo esas compras.</p>
+{% endif %}
 
 {% for d in documentos %}
 <div class="card border-0 shadow-sm mb-3">
@@ -36,7 +83,7 @@
     </table></div>
 </div>
 {% else %}
-<div class="card border-0 shadow-sm p-4 text-center text-muted">No hay compras registradas.</div>
+<div class="card border-0 shadow-sm p-4 text-center text-muted">No hay compras registradas{{ (' en ' ~ rubro.nombre|lower) if rubro }}.</div>
 {% endfor %}
 
 <!-- MODAL: COMPRA CON VARIAS LÍNEAS -->
@@ -44,6 +91,7 @@
     <div class="modal-header bg-primary"><h5 class="modal-title fw-bold"><i class="bi bi-cart-plus me-2"></i>Registrar compra</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
     <form method="POST" id="formCompra">
+    <input type="hidden" name="rubro" value="{{ rubro.clave if rubro else '' }}">
     <div class="modal-body">
         <div class="row g-2">
             <div class="col-6 col-md-2"><label class="form-label small fw-bold">Fecha</label><input type="date" name="fecha" class="form-control" value="{{ hoy }}" required></div>
@@ -106,6 +154,7 @@
 <script>
 (function () {
     var catalogo = {{ catalogo|tojson }}, reglas = Categorias.crearReglas(catalogo.reglas), n = 0;
+    var catRubro = {{ (rubro.id_categoria if rubro else '')|tojson }};   // en una pestaña, las líneas nuevas vienen con su categoría
     var cont = document.getElementById('lineas'), tpl = document.getElementById('plantillaLinea');
     function recalcular() {
         var total = 0;
@@ -120,7 +169,9 @@
         var lista = document.createElement('datalist'); lista.id = 'subLinea' + n; nodo.appendChild(lista);
         var sub = nodo.querySelector('.l-sub'); sub.setAttribute('list', lista.id);
         var desc = nodo.querySelector('.l-desc'), cat = nodo.querySelector('.l-cat'), item = nodo.querySelector('.l-item');
+        if (catRubro) { cat.value = catRubro; }
         Categorias.enlazar({ catalogo: catalogo, concepto: desc, categoria: cat, subcategoria: sub, lista: lista, aviso: nodo.querySelector('.l-aviso') });
+        if (catRubro) cat.dispatchEvent(new Event('change'));
         item.addEventListener('change', function () { var u = item.selectedOptions[0].dataset.unidad; if (u) nodo.querySelector('.l-unid').value = u; });
         nodo.querySelector('.l-quitar').addEventListener('click', function () { nodo.remove(); recalcular(); });
         nodo.addEventListener('input', recalcular);

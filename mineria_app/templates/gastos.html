@@ -112,7 +112,7 @@
                     {% endif %}
                     {% else %}
                     {# Gasto creado desde otro módulo: se corrige allí para que todo quede igual (inventario, documentos, etc.) #}
-                    {% set destino = ('compras', g.id_compra, 'Compras') if g.id_compra else (('procesamiento', g.id_procesamiento, 'Procesamiento') if g.id_procesamiento else (('mantenimiento', g.id_mantenimiento, 'Mantenimiento') if g.id_mantenimiento else (('viajes', g.id_viaje, 'Viajes') if g.id_viaje else none))) %}
+                    {% set destino = ('compras', g.id_compra, 'Compras') if g.id_compra else (('procesamiento', g.id_procesamiento, 'Procesamiento') if g.id_procesamiento else (('mantenimiento', g.id_mantenimiento, 'Mantenimiento') if g.id_mantenimiento else (('viajes', g.id_viaje, 'Viajes') if g.id_viaje else (('combustibles', g.id_combustible, 'Combustibles') if g.id_combustible else none)))) %}
                     {% if destino and puede(destino[0], 'puede_editar') %}
                     <a class="btn btn-editar btn-sm text-nowrap" href="{{ url_for('edicion.editar', entidad=destino[0], id_=destino[1]) }}"
                        title="Este gasto viene de {{ destino[2] }}: se edita allí y el gasto se actualiza solo"><i class="bi bi-pencil"></i> en {{ destino[2] }}</a>

@@ -12,6 +12,7 @@ import psycopg2
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort
 from config import get_db_connection
 from decoradores import login_required, tiene_permiso
+from combustibles import validar_combustible, sincronizar_gasto_combustible, TIPOS_COMBUSTIBLE, UNIDADES
 from helpers import (a_numero, sincronizar_costos_viaje, ruc_valido, obtener_cliente, obtener_proveedor, crear_gasto, nombre_proveedor,
                      obtener_subcategoria, sugerir_categoria, limpiar_texto, oracion, mayusculas, placa_estandar,
                      nombre_persona, solo_digitos, clave_texto, AREAS_CONSUMO, TIPOS_COMPROBANTE)
@@ -377,6 +378,20 @@ ENTIDADES = {
         dict(C('alquiler_camioneta', 'Alquiler de camioneta (S/)', 'number', requerido=False, ayuda='Va a Gastos → Alquileres / Camionetas.'), cero=True),
         dict(C('combustible', 'Combustible de la camioneta (S/)', 'number', requerido=False, ayuda='Va a Gastos → Gasolina.'), cero=True),
         dict(C('otros_costos', 'Pasajes y otros costos (S/)', 'number', requerido=False, ayuda='Va a Gastos → Operaciones / Pasajes y movilidad.'), cero=True)]),
+    'combustibles': dict(modulo='combustibles', tabla='combustibles', pk='id_combustible', nombre='registro de combustible',
+                         volver='combustibles.modulo_combustibles', extra=['total'],
+                         antes=lambda cur, id_, d, actual: validar_combustible(d),
+                         despues=lambda cur, id_, d, actual: sincronizar_gasto_combustible(cur, id_, session.get('user_id')), campos=[
+        C('fecha', 'Fecha', 'date'), C('tipo', 'Tipo', 'select', opciones=[(t, t) for t in TIPOS_COMBUSTIBLE]),
+        C('cantidad', 'Cantidad', 'number'), C('unidad', 'Unidad', 'select', opciones=[(u, u) for u in UNIDADES]),
+        C('precio_unitario', 'Precio por unidad (S/)', 'number', ayuda='El total se calcula solo y se actualiza en Gastos.'),
+        C('uso', 'Para qué / equipo', requerido=False, sugerir='uso_combustible'),
+        C('id_maquinaria', 'Máquina', 'fk', requerido=False, opciones='maquinaria'),
+        C('proveedor', 'Proveedor (grifo)', requerido=False, formato='mayus', sugerir='proveedor'),
+        C('tipo_comprobante', 'Comprobante', 'select', requerido=False, opciones=[(t, t) for t in TIPOS_COMPROBANTE]),
+        C('numero_comprobante', 'N° de comprobante', requerido=False, formato='mayus'),
+        C('responsable', 'Responsable', requerido=False, formato='persona', sugerir='responsable'),
+        C('observacion', 'Observación', 'textarea', requerido=False)]),
     'adelantos': dict(modulo='gastos', tabla='adelantos', pk='id_adelanto', nombre='adelanto',
                       volver='control.modulo_gastos', campos=[
         C('fecha', 'Fecha', 'date'), C('entregado_por', 'Entregado por', formato='persona', sugerir='entregado_por'),

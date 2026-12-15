@@ -27,6 +27,9 @@ CAMPOS = {
     'destino': (('viajes',), "SELECT DISTINCT destino AS v FROM viajes UNION SELECT 'ECB' UNION SELECT 'Huaraz' UNION SELECT 'Lima'"),
     'responsable': (('viajes',), "SELECT DISTINCT responsable AS v FROM viajes UNION "
                                  "SELECT nombres || ' ' || apellidos FROM empleados WHERE estado = 'activo'"),
+    'uso_combustible': (('combustibles',), "SELECT DISTINCT uso AS v FROM combustibles WHERE uso IS NOT NULL UNION SELECT nombre FROM maquinaria "
+                                           "UNION SELECT u FROM (VALUES ('Cocina'), ('Camioneta'), ('Generador'), ('Motobomba'), "
+                                           "('Compresora'), ('Scoop'), ('Volquete')) t(u)"),
     'vehiculo': (('viajes',), "SELECT DISTINCT vehiculo AS v FROM viajes"),
     'entregado_por': (('gastos',), "SELECT DISTINCT entregado_por AS v FROM adelantos"),
     'medio': (('gastos',), "SELECT DISTINCT medio AS v FROM adelantos UNION SELECT 'Efectivo' UNION SELECT 'Transferencia' "

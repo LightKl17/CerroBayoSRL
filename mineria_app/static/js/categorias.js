@@ -34,11 +34,17 @@
         var tocado = false;
         selCat.addEventListener('change', function () { tocado = true; llenarSubcategorias(lista, catalogo, selCat.value); });
         concepto.addEventListener('input', function () {
-            if (tocado && selCat.value) return;
             var s = sugerir(concepto.value, reglas);
             if (!s) return;
             var cat = categoriaPorCodigo(catalogo, s.codigo);
             if (!cat) return;
+            if (tocado && selCat.value) {
+                // categoría elegida a mano: solo se sugiere la subcategoría si es de esa misma categoría
+                if (String(cat.id) === String(selCat.value) && inSub && (!inSub.value || inSub.dataset.auto === '1')) {
+                    inSub.value = s.sub; inSub.dataset.auto = '1';
+                }
+                return;
+            }
             selCat.value = cat.id;
             llenarSubcategorias(lista, catalogo, cat.id);
             if (inSub && (!inSub.value || inSub.dataset.auto === '1')) { inSub.value = s.sub; inSub.dataset.auto = '1'; }

@@ -1,10 +1,11 @@
 -- =====================================================================
 -- BORRA TODAS LAS TABLAS VIEJAS (estaban vacías / eran de prueba)
 -- ¡CUIDADO! Borra TODOS los datos, incluidos los gastos del cuaderno.
--- Después corre, en orden: schema.sql, migracion_v2.sql, datos_cuaderno_ecb_2026.sql y migracion_v3.sql.
+-- Después corre, en orden: schema.sql, migracion_v2.sql, datos_cuaderno_ecb_2026.sql, migracion_v3.sql, migracion_v4.sql y migracion_v5.sql.
 -- =====================================================================
 
 -- Tablas de las versiones 2 y 3 (primero, porque dependen de las demás)
+DROP TABLE IF EXISTS combustibles CASCADE;
 DROP TABLE IF EXISTS envios_offline CASCADE;
 DROP TABLE IF EXISTS compras_documentos CASCADE;
 DROP TABLE IF EXISTS subcategorias_gasto CASCADE;
