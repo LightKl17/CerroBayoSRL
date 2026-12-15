@@ -4,10 +4,10 @@
     <h2 class="fw-bold mb-0"><i class="bi bi-pencil-square me-2 text-primary"></i>Editar {{ ent.nombre }} #{{ id_ }}</h2>
     <a href="{{ volver }}" class="btn btn-secondary">Volver</a>
 </div>
-{% if entidad == 'viajes' and valores.get('fecha') and puede('gastos', 'puede_editar') %}
+{% if entidad == 'viajes' and valores.get('fecha') and puede('gastos') %}
 <div class="alert alert-info small" style="max-width: 820px;">
-    <strong>¿Quieres corregir el costo?</strong> El viaje no tiene un monto propio: el costo que aparece en Viajes es la suma de los
-    <strong>gastos registrados ese día</strong> (víveres, gas, pasajes…). Corrígelos aquí:
+    El <strong>costo del viaje</strong> (alquiler de camioneta, combustible, pasajes) se pone abajo y pasa solo a Gastos.
+    Las compras hechas ese día (víveres, gas…) están en Gastos:
     <a class="btn btn-sm btn-editar fw-bold ms-1" href="{{ url_for('control.modulo_gastos', dia=valores.fecha|string) }}"><i class="bi bi-pencil"></i> Gastos del {{ valores.fecha|string }}</a>
 </div>
 {% endif %}

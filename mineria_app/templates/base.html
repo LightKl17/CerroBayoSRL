@@ -118,10 +118,26 @@
         .modal-dialog-scrollable .modal-content > form > .modal-body { overflow-y: auto; }
         .modal-footer { background: #fff; }
         body.modal-open #btnPendientes { display: none !important; }
+        /* Opción del menú donde está la persona */
+        .menu-lateral .menu-activo { background: rgba(212, 175, 55, .22); color: #fff !important; font-weight: 700;
+                                     border-left: 4px solid #d4af37; border-radius: 0 6px 6px 0; }
+        .menu-lateral .menu-activo i { color: #f0d478 !important; }
+        .menu-lateral .nav-link:not(.menu-activo):hover { background: rgba(255, 255, 255, .06); color: #fff !important; }
+        .modulo-actual { font-size: .72rem; color: #f0d478; line-height: 1; }
         /* Tablas anchas: se deslizan con el dedo, sin romper la página */
         .table-responsive { -webkit-overflow-scrolling: touch; }
     </style>
 </head>
+{# Módulo donde está la persona: en las pantallas de edición se usa la página a la que vuelve #}
+{% set _volver = (request.args.get('volver') or '').split('?')[0] %}
+{% set _ruta = request.path %}
+{% if request.path.startswith('/editar/') %}{% set _ruta = _volver if _volver.startswith('/') else '/' ~ request.path.split('/')[2] %}{% endif %}
+{% set activo = namespace(ruta='', nombre='') %}
+{% for grupo in (menu_agrupado or []) %}{% for submod in grupo.modulos %}{% if submod is mapping and submod.ruta %}
+    {% set r = submod.ruta.split('?')[0].rstrip('/') %}
+    {% if r and (_ruta == r or _ruta.startswith(r ~ '/')) and r|length > activo.ruta|length %}{% set activo.ruta = r %}{% set activo.nombre = submod.nombre %}{% endif %}
+{% endif %}{% endfor %}{% endfor %}
+{% if not activo.ruta and _ruta == '/dashboard' %}{% set activo.nombre = 'Panel principal' %}{% endif %}
 <body data-usuario="{{ session.get('username', '') }}">
 
     <!-- BARRA SUPERIOR (solo en celular y tablet) -->
@@ -136,7 +152,10 @@
                 <polygon points="16,10 21,26 11,26" fill="#d4af37"/>
                 <circle cx="24" cy="9" r="2.4" fill="#d4af37"/>
             </svg>
-            <span class="fw-bold brand-gold text-truncate" style="font-size: .9rem;">CERRO BAYO S.R.L.</span>
+            <span class="d-flex flex-column text-truncate">
+                <span class="fw-bold brand-gold text-truncate" style="font-size: .9rem;">CERRO BAYO S.R.L.</span>
+                {% if activo.nombre %}<span class="modulo-actual text-truncate"><i class="bi bi-geo-alt-fill"></i> {{ activo.nombre }}</span>{% endif %}
+            </span>
         </a>
         <span class="badge bg-warning text-dark text-uppercase ms-2" style="font-size: .65rem;">{{ session.get('username', '') }}</span>
     </nav>
@@ -183,7 +202,8 @@
                                 {% for submod in grupo.modulos %}
                                     <li class="mb-1">
                                         {% if submod is mapping %}
-                                            <a href="{{ submod.ruta }}" class="nav-link text-white-50 py-1 px-2 border-start border-secondary d-flex align-items-center" style="font-size: 0.9rem;">
+                                            {% set es_activo = activo.ruta and submod.ruta.split('?')[0].rstrip('/') == activo.ruta %}
+                                            <a href="{{ submod.ruta }}" class="nav-link py-1 px-2 d-flex align-items-center {{ 'menu-activo' if es_activo else 'text-white-50 border-start border-secondary' }}" style="font-size: 0.9rem;"{% if es_activo %} aria-current="page"{% endif %}>
                                                 <i class="bi {{ submod.icono if submod.icono else 'bi-circle' }} me-2 text-warning" style="font-size: 0.8rem;"></i>
                                                 <span>{{ submod.nombre }}</span>
                                             </a>
@@ -233,6 +253,15 @@
     </script>
     <script src="{{ url_for('static', filename='js/sugerencias.js') }}"></script>
     <script src="{{ url_for('static', filename='js/offline.js') }}"></script>
+    <script>
+    // Si la opción activa del menú queda abajo, el menú se desplaza para que se vea
+    (function () {
+        var a = document.querySelector('.menu-lateral .menu-activo'), m = document.querySelector('.menu-lateral');
+        if (!a || !m) return;
+        var caja = window.innerWidth >= 992 ? m : m.querySelector('.offcanvas-body');
+        if (caja && a.offsetTop > caja.clientHeight - 80) caja.scrollTop = a.offsetTop - caja.clientHeight / 2;
+    })();
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

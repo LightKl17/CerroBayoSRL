@@ -19,7 +19,7 @@
 <div class="col-lg-9">
 <div class="card border-0 shadow-sm"><div class="card-body p-0"><div class="table-responsive">
 <table class="table table-hover align-middle mb-0 small">
-    <thead class="table-dark"><tr><th>Fecha</th><th>Responsable</th><th>Destino</th><th>Qué llevó / motivo</th><th>Vehículo</th><th class="text-end">Gastos de ese día <small class="d-block fw-normal">toca el monto para corregir</small></th><th></th></tr></thead>
+    <thead class="table-dark"><tr><th>Fecha</th><th>Responsable</th><th>Destino</th><th>Qué llevó / motivo</th><th>Vehículo</th><th class="text-end">Costo del viaje</th><th class="text-end">Otros gastos ese día</th><th></th></tr></thead>
     <tbody>
     {% for v in viajes %}
     <tr>
@@ -28,9 +28,12 @@
         <td><span class="badge {{ 'bg-warning' if v.destino == 'ECB' else 'bg-secondary' }}">{{ v.destino }}</span></td>
         <td>{{ v.detalle or '—' }}{% if v.por_verificar %} <span class="badge bg-danger">Por verificar</span>{% endif %}</td>
         <td>{{ v.vehiculo or '' }}</td>
+        <td class="text-end text-nowrap">{% if v.costo_viaje > 0 %}<strong>S/ {{ "{:,.2f}".format(v.costo_viaje|float) }}</strong>
+            <small class="d-block text-muted">{% if v.alquiler_camioneta > 0 %}Camioneta {{ "{:,.2f}".format(v.alquiler_camioneta|float) }}{% endif %}{% if v.combustible > 0 %} · Comb. {{ "{:,.2f}".format(v.combustible|float) }}{% endif %}{% if v.otros_costos > 0 %} · Otros {{ "{:,.2f}".format(v.otros_costos|float) }}{% endif %}</small>
+            {% elif puede('viajes', 'puede_editar') %}<a href="{{ url_for('edicion.editar', entidad='viajes', id_=v.id_viaje, volver=url_for('control.modulo_viajes')) }}" class="small">+ poner costo</a>{% else %}—{% endif %}</td>
         <td class="text-end">{% if v.gasto_dia > 0 and puede('gastos') %}<a href="{{ url_for('control.modulo_gastos', dia=v.fecha.isoformat()) }}" title="Ver y corregir los gastos de ese día">S/ {{ "{:,.2f}".format(v.gasto_dia|float) }} <i class="bi bi-pencil-square"></i></a>{% elif v.gasto_dia > 0 %}S/ {{ "{:,.2f}".format(v.gasto_dia|float) }}{% else %}—{% endif %}</td>
     <td>{{ acciones('viajes', v.id_viaje, 'viajes') }}</td></tr>
-    {% else %}<tr><td colspan="7" class="text-center text-muted py-4">No hay viajes registrados.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="8" class="text-center text-muted py-4">No hay viajes registrados.</td></tr>{% endfor %}
     </tbody>
 </table></div></div></div>
 </div>
@@ -66,6 +69,25 @@
         <datalist id="destinos"><option value="ECB"><option value="Huaraz"><option value="Lima"><option value="Cátac"></datalist>
         <label class="form-label fw-bold">Qué llevó / motivo</label><textarea name="detalle" class="form-control mb-2" rows="2" placeholder="Ej: víveres, combustible y EPPs"></textarea>
         <label class="form-label fw-bold">Vehículo (opcional)</label><input type="text" name="vehiculo" data-sugerir="vehiculo" class="form-control" placeholder="Ej: camioneta alquilada">
+        <div class="border rounded p-2 mt-3 bg-light">
+            <div class="fw-bold small mb-1"><i class="bi bi-cash-coin me-1"></i>Costo del viaje <span class="fw-normal text-muted">(opcional · se suma solo a Gastos)</span></div>
+            <div class="row g-2">
+                <div class="col-12 col-sm-4"><label class="small mb-0">Alquiler de camioneta (S/)</label><input type="number" step="any" min="0" inputmode="decimal" name="alquiler_camioneta" class="form-control c-viaje" placeholder="0.00"></div>
+                <div class="col-6 col-sm-4"><label class="small mb-0">Combustible (S/)</label><input type="number" step="any" min="0" inputmode="decimal" name="combustible" class="form-control c-viaje" placeholder="0.00"></div>
+                <div class="col-6 col-sm-4"><label class="small mb-0">Pasajes / otros (S/)</label><input type="number" step="any" min="0" inputmode="decimal" name="otros_costos" class="form-control c-viaje" placeholder="0.00"></div>
+            </div>
+            <div class="text-end small mt-1">Total del viaje: <strong id="totalViaje">S/ 0.00</strong></div>
+        </div>
     </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-crear fw-bold">Guardar</button></div></form>
 </div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.c-viaje').forEach(function (i) {
+    i.addEventListener('input', function () {
+        var t = 0; document.querySelectorAll('.c-viaje').forEach(function (x) { t += parseFloat(x.value) || 0; });
+        document.getElementById('totalViaje').textContent = 'S/ ' + t.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    });
+});
+</script>
 {% endblock %}
