@@ -7,7 +7,7 @@ import os
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, Response, abort, send_from_directory
 from config import get_db_connection
 from decoradores import login_required, requerir_permiso
-from helpers import (buscar_repetido, a_numero, periodo_actual, periodo_con_datos, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
+from helpers import (buscar_repetido, COSTOS_VIAJE, sincronizar_costos_viaje, a_numero, periodo_actual, periodo_con_datos, periodo_valido, guardar_respaldo, CARPETA_RESPALDOS,
                      registrar_consumo, obtener_proveedor, nombre_proveedor, obtener_subcategoria, catalogo_categorias,
                      oracion, mayusculas, limpiar_texto, nombre_persona, AREAS_CONSUMO, TIPOS_COMPROBANTE)
 
@@ -88,9 +88,17 @@ def modulo_gastos():
         periodo = periodo_con_datos(cur)
     id_cat = request.args.get('categoria', type=int)
     solo_verificar = request.args.get('verificar') == '1'
+    # Ver solo los gastos de un día (se usa desde Viajes para corregir el costo de ese día)
+    dia = request.args.get('dia')
+    try:
+        dia = date.fromisoformat(dia).isoformat() if dia else None
+    except ValueError:
+        dia = None
+    if dia:
+        periodo = dia[:7]
 
     filtro_periodo = "TRUE" if periodo == 'todos' else "TO_CHAR(g.fecha, 'YYYY-MM') = %(periodo)s"
-    params = {'periodo': periodo, 'cat': id_cat}
+    params = {'periodo': periodo, 'cat': id_cat, 'dia': dia}
 
     cur.execute(f"""
         SELECT c.id_categoria, c.nombre, c.codigo,
@@ -113,6 +121,8 @@ def modulo_gastos():
         condiciones.append("g.id_categoria = %(cat)s")
     if solo_verificar:
         condiciones.append("g.por_verificar")
+    if dia:
+        condiciones.append("g.fecha = %(dia)s")
     cur.execute(f"""
         SELECT g.*, c.nombre AS categoria, e.nombres || ' ' || e.apellidos AS empleado,
                (SELECT COUNT(*) FROM respaldos r WHERE r.id_gasto = g.id_gasto) AS fotos,
@@ -159,7 +169,7 @@ def modulo_gastos():
 
     return render_template('gastos.html', empleados=empleados, proveedores=proveedores, catalogo=catalogo, resumen=resumen, total=total, total_presupuesto=total_presupuesto,
                            gastos=gastos, periodo=periodo, periodos=periodos, id_cat=id_cat,
-                           solo_verificar=solo_verificar, n_verificar=n_verificar, adelantos=adelantos,
+                           solo_verificar=solo_verificar, dia=dia, n_verificar=n_verificar, adelantos=adelantos,
                            total_adelantos=total_adelantos, respaldos=respaldos, categorias=categorias,
                            tipos_comprobante=TIPOS_COMPROBANTE, hoy=date.today().isoformat())
 
@@ -329,14 +339,24 @@ def modulo_viajes():
                 responsable = responsable or fila['n']
             if not responsable:
                 raise ValueError('Indica quién hizo el viaje.')
+            costos = {}
+            for col, _, _, texto in COSTOS_VIAJE:
+                valor = a_numero(request.form.get(col), 0) or 0
+                if valor < 0:
+                    raise ValueError(f'{texto}: el monto no puede ser negativo.')
+                costos[col] = valor
             cur.execute("""
-                INSERT INTO viajes (fecha, responsable, destino, detalle, vehiculo, id_usuario, id_empleado)
-                VALUES (%s, %s, %s, %s, %s, %s, %s);
+                INSERT INTO viajes (fecha, responsable, destino, detalle, vehiculo, id_usuario, id_empleado,
+                                    alquiler_camioneta, combustible, otros_costos)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id_viaje;
             """, (request.form.get('fecha'), responsable,
                   oracion(request.form.get('destino')) or 'ECB', oracion(request.form.get('detalle')),
-                  oracion(request.form.get('vehiculo')), session.get('user_id'), id_empleado))
+                  oracion(request.form.get('vehiculo')), session.get('user_id'), id_empleado,
+                  costos['alquiler_camioneta'], costos['combustible'], costos['otros_costos']))
+            sincronizar_costos_viaje(cur, cur.fetchone()['id_viaje'], session.get('user_id'))
             conn.commit()
-            flash('Viaje registrado.', 'success')
+            total_viaje = sum(costos.values())
+            flash('Viaje registrado' + (f' con costo de S/ {total_viaje:,.2f} (ya está en Gastos).' if total_viaje else '.'), 'success')
         except Exception as e:
             conn.rollback()
             flash(f'Error al registrar el viaje: {e}', 'danger')
@@ -347,7 +367,9 @@ def modulo_viajes():
     # Cada viaje se muestra junto con lo gastado ese mismo día
     cur.execute("""
         SELECT v.*, e.cargo,
-               COALESCE((SELECT SUM(g.monto) FROM gastos g WHERE g.fecha = v.fecha), 0) AS gasto_dia
+               COALESCE(v.alquiler_camioneta, 0) + COALESCE(v.combustible, 0) + COALESCE(v.otros_costos, 0) AS costo_viaje,
+               COALESCE((SELECT SUM(g.monto) FROM gastos g WHERE g.fecha = v.fecha
+                         AND g.id_viaje IS DISTINCT FROM v.id_viaje), 0) AS gasto_dia
         FROM viajes v LEFT JOIN empleados e ON e.id_empleado = v.id_empleado
         ORDER BY v.fecha DESC, v.id_viaje DESC;
     """)

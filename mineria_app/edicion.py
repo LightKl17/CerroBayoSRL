@@ -12,7 +12,7 @@ import psycopg2
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort
 from config import get_db_connection
 from decoradores import login_required, tiene_permiso
-from helpers import (a_numero, ruc_valido, obtener_cliente, obtener_proveedor, crear_gasto, nombre_proveedor,
+from helpers import (a_numero, sincronizar_costos_viaje, ruc_valido, obtener_cliente, obtener_proveedor, crear_gasto, nombre_proveedor,
                      obtener_subcategoria, sugerir_categoria, limpiar_texto, oracion, mayusculas, placa_estandar,
                      nombre_persona, solo_digitos, clave_texto, AREAS_CONSUMO, TIPOS_COMPROBANTE)
 
@@ -368,11 +368,15 @@ ENTIDADES = {
         C('id_empleado', 'Persona involucrada', 'fk', requerido=False, opciones='empleados'),
         C('id_maquinaria', 'Equipo involucrado', 'fk', requerido=False, opciones='maquinaria'),
         C('nivel_riesgo', 'Nivel de riesgo', 'select', opciones=[('bajo', 'Bajo'), ('medio', 'Medio'), ('alto', 'Alto')])]),
-    'viajes': dict(modulo='viajes', tabla='viajes', pk='id_viaje', nombre='viaje', volver='control.modulo_viajes', campos=[
+    'viajes': dict(modulo='viajes', tabla='viajes', pk='id_viaje', nombre='viaje', volver='control.modulo_viajes',
+                   despues=lambda cur, id_, d, actual: sincronizar_costos_viaje(cur, id_, session.get('user_id')), campos=[
         C('fecha', 'Fecha', 'date'), C('responsable', 'Responsable', formato='persona', sugerir='responsable'),
         C('id_empleado', 'Empleado', 'fk', requerido=False, opciones='empleados'),
         C('destino', 'Destino', sugerir='destino'), C('detalle', 'Qué llevó / motivo', 'textarea', requerido=False),
-        C('vehiculo', 'Vehículo', requerido=False, sugerir='vehiculo')]),
+        C('vehiculo', 'Vehículo', requerido=False, sugerir='vehiculo'),
+        dict(C('alquiler_camioneta', 'Alquiler de camioneta (S/)', 'number', requerido=False, ayuda='Va a Gastos → Alquileres / Camionetas.'), cero=True),
+        dict(C('combustible', 'Combustible de la camioneta (S/)', 'number', requerido=False, ayuda='Va a Gastos → Gasolina.'), cero=True),
+        dict(C('otros_costos', 'Pasajes y otros costos (S/)', 'number', requerido=False, ayuda='Va a Gastos → Operaciones / Pasajes y movilidad.'), cero=True)]),
     'adelantos': dict(modulo='gastos', tabla='adelantos', pk='id_adelanto', nombre='adelanto',
                       volver='control.modulo_gastos', campos=[
         C('fecha', 'Fecha', 'date'), C('entregado_por', 'Entregado por', formato='persona', sugerir='entregado_por'),
@@ -404,7 +408,7 @@ def _leer_valor(campo):
     if crudo == '':
         if campo['requerido']:
             raise ValueError(f"Completa el campo «{campo['etiqueta']}».")
-        return 0.0 if campo['tipo'] == 'number' and campo['col'].startswith('ley_') else None
+        return 0.0 if campo['tipo'] == 'number' and (campo['col'].startswith('ley_') or campo.get('cero')) else None
     if campo['tipo'] == 'number':
         valor = a_numero(crudo, None)
         if valor is None:

@@ -193,7 +193,7 @@ def registrar_consumo(cur, fecha, area, id_item, cantidad, id_usuario,
 def crear_gasto(cur, fecha, codigo_categoria, concepto, monto, id_usuario, subcategoria=None,
                 proveedor=None, tipo_comprobante=None, numero_comprobante=None, origen='manual',
                 id_compra=None, id_mantenimiento=None, id_procesamiento=None, id_categoria=None,
-                id_proveedor=None, id_empleado=None):
+                id_proveedor=None, id_empleado=None, id_viaje=None):
     """Inserta una línea en el libro de gastos y devuelve su id."""
     if proveedor and not id_proveedor:
         id_proveedor = obtener_proveedor(cur, proveedor)
@@ -207,12 +207,12 @@ def crear_gasto(cur, fecha, codigo_categoria, concepto, monto, id_usuario, subca
     cur.execute("""
         INSERT INTO gastos (fecha, id_categoria, subcategoria, concepto, monto, proveedor, tipo_comprobante,
                             numero_comprobante, origen, id_compra, id_mantenimiento, id_procesamiento, id_usuario,
-                            id_proveedor, id_empleado, id_subcategoria)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            id_proveedor, id_empleado, id_subcategoria, id_viaje)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING id_gasto;
     """, (fecha, id_categoria, subcategoria, concepto[:200], monto, proveedor, tipo_comprobante,
           limpiar_texto(numero_comprobante), origen, id_compra, id_mantenimiento, id_procesamiento, id_usuario,
-          id_proveedor, id_empleado, id_subcategoria))
+          id_proveedor, id_empleado, id_subcategoria, id_viaje))
     return cur.fetchone()['id_gasto']
 
 
@@ -529,3 +529,36 @@ def buscar_repetido(cur, fecha, monto, concepto, numero=None, excluir=None):
         if candidato and not mejor:
             mejor = {'nivel': 'parecido', 'mensaje': candidato, 'id_gasto': g['id_gasto']}
     return mejor
+
+
+# ---------------------------------------------------------------------------
+# COSTOS PROPIOS DE UN VIAJE → líneas en Gastos
+# ---------------------------------------------------------------------------
+COSTOS_VIAJE = [  # (columna en viajes, categoría, subcategoría, texto)
+    ('alquiler_camioneta', 'ALQ', 'Camionetas', 'Alquiler de camioneta'),
+    ('combustible', 'GASO', 'Camioneta', 'Combustible de la camioneta'),
+    ('otros_costos', 'OPE', 'Pasajes y movilidad', 'Pasajes y otros costos'),
+]
+
+
+def sincronizar_costos_viaje(cur, id_viaje, id_usuario):
+    """Crea, actualiza o borra las líneas de Gastos de un viaje según sus costos."""
+    cur.execute("SELECT * FROM viajes WHERE id_viaje = %s;", (id_viaje,))
+    v = cur.fetchone()
+    if not v:
+        return
+    for col, codigo, sub, texto in COSTOS_VIAJE:
+        monto = round(float(v.get(col) or 0), 2)
+        cur.execute("SELECT id_categoria FROM categorias_gasto WHERE codigo = %s;", (codigo,))
+        id_cat = cur.fetchone()['id_categoria']
+        concepto = f"{texto} - viaje a {v['destino']}" + (f" ({v['vehiculo']})" if v.get('vehiculo') else '')
+        cur.execute("SELECT id_gasto FROM gastos WHERE id_viaje = %s AND id_categoria = %s AND origen = 'viaje';", (id_viaje, id_cat))
+        g = cur.fetchone()
+        if g and monto > 0:
+            cur.execute("UPDATE gastos SET fecha = %s, monto = %s, concepto = %s, id_empleado = %s WHERE id_gasto = %s;",
+                        (v['fecha'], monto, concepto[:200], v.get('id_empleado'), g['id_gasto']))
+        elif g:
+            cur.execute("DELETE FROM gastos WHERE id_gasto = %s;", (g['id_gasto'],))
+        elif monto > 0:
+            crear_gasto(cur, v['fecha'], codigo, concepto, monto, id_usuario, subcategoria=sub, origen='viaje',
+                        id_categoria=id_cat, id_empleado=v.get('id_empleado'), id_viaje=id_viaje)
